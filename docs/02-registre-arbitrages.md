@@ -155,3 +155,4 @@ Ces décisions remplacent les dispositions antérieures contradictoires (notamme
 - A-111 (26 novembre 2026) : exception à A-110, le nom de l’Autorité reste en Montserrat SemiBold.
 
 - A-112 (29 novembre 2026) : remise à zéro exceptionnelle de la base locale de préparation confirmée par le propriétaire, y compris résultats, certificats, signatures et audit ; conserver uniquement l’Admin actuel avec ses identifiants. Sauvegarde privée conservée. Exception ponctuelle aux règles d’archivage, protections append-only inchangées pour l’exploitation future.
+- A-113 (29 novembre 2026) : accès public à la page de connexion sur armp.est-qcm.site, sans identification HTTP préalable ni compte testeur de passerelle. La connexion applicative et les habilitations Admin, Manager, Expert et Candidat restent obligatoires pour les fonctions privées, comme en local. Remplace la restriction d'accès au portail OVH et le double contrôle d'entrée d'ADR-026.

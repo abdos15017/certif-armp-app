@@ -353,3 +353,7 @@ Sauvegarde EST QCM avant modification. Caddy partagé validé puis frontend EST 
 Sauvegardes ARMP privées quotidiennes à 04:00 UTC avec délai aléatoire jusqu'à cinq minutes, sept copies conservées. Première sauvegarde exécutée ; restauration MySQL isolée sans réseau ni port publiée testée, comptes/migrations/triggers concordants, conteneur et volume de restauration supprimés. Configuration partagée Caddy incluse dans les sauvegardes suivantes.
 
 Mesure au repos après connexion : backend ARMP environ 203 Mio, MySQL 465 Mio, Nginx 4 Mio ; environ 1,7 Gio disponibles sur le VPS. Ce résultat ne remplace pas une recette de cinq examens simultanés : elle reste à faire après import par le propriétaire d'une banque réelle. Aucun test avec des questions inventées ni de signature officielle sur ce serveur.
+
+### Accès direct au formulaire de connexion — 29 novembre 2026
+
+Selon la demande explicite A-113 / ADR-027, suppression de Basic Auth uniquement sur le bloc Caddy ARMP. Configuration sauvegardée, validée puis rechargée sans redémarrer les applications. Vérifications exécutées : page publique HTTP 200 sans challenge d'identification, santé UP, cinq API privées renvoient 401 sans session, connexion Admin et tableaux de bord accessibles après authentification, cookie Secure et déconnexion fonctionnels. EST QCM reste UP. Secret de passerelle testeur supprimé, contrôle d'exploitation adapté et sauvegarde actualisée. Comptes et droits applicatifs inchangés.
