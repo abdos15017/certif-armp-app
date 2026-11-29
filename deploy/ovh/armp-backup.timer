@@ -1,0 +1,10 @@
+[Unit]
+Description=Sauvegarde quotidienne ARMP
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

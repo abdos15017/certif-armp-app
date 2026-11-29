@@ -1,0 +1,9 @@
+[Unit]
+Description=Sauvegarde privee ARMP
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/armp/backup.sh
+UMask=0077

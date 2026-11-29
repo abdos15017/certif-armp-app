@@ -341,3 +341,15 @@ Validation : Maven verify, 19 tests réussis ; build Angular et 13 tests réussi
 Remise à zéro exécutée selon A-112/ADR-025 après arrêt de l’application et sauvegarde finale. Restauration de la sauvegarde dans un MySQL isolé vérifiée, puis nettoyage testé sur cette copie et appliqué au projet armp-preview-local. Les 25 tables contrôlées correspondent à l’état attendu : 1 Admin actif inchangé (toutes colonnes comparées, mot de passe compris), 24 migrations, 1 verrou d’import, 1 pointeur de signataire vide ; toutes les autres tables vides. 38 clés étrangères et 4 déclencheurs préservés. Copie temporaire de restauration supprimée, sauvegardes privées conservées.
 
 Redémarrage réussi ; /api/v1/health répond HTTP 200 et UP. Après redémarrage : audit, questions, sessions et signatures toujours vides. Aucun déploiement distant effectué, aucun code applicatif modifié. Pas de test de connexion avec saisie du mot de passe : accès Admin contrôlé par statut actif et comparaison intégrale avant/après du compte.
+
+## Déploiement OVHcloud partagé — 29 novembre 2026
+
+Déploiement autorisé sur le VPS EST QCM, sous `https://armp.est-qcm.site`, dans `/opt/armp`. Images `armp-api:2026.11.29.1` et `armp-web:2026.11.29.1` compilées localement, archive transférée et SHA256 vérifié. Configuration Compose OVH testée localement dans une base jetable avant démarrage distant. Ajustement du paramètre QR historique : origine locale conservée, aucun QR affiché selon A-104. Aucun changement du code métier.
+
+Base neuve, 24 migrations appliquées, seul Admin fictif de bootstrap. Aucun compte local ni question, signature, résultat ou certificat transféré. Polices privées montées séparément. Les secrets restent hors Git et les accès sont remis dans un fichier local privé.
+
+Sauvegarde EST QCM avant modification. Caddy partagé validé puis frontend EST QCM recréé avec montage persistant du Caddyfile ; backend et base EST QCM non redémarrés. Vérifications HTTPS exécutées : accès anonyme ARMP refusé (401), portail Angular accessible après protection testeurs, santé API UP, cookie Secure, connexion Admin, tableaux de bord, notifications, résultats, modèles et déconnexion. EST QCM répond UP sur HTTPS après installation.
+
+Sauvegardes ARMP privées quotidiennes à 04:00 UTC avec délai aléatoire jusqu'à cinq minutes, sept copies conservées. Première sauvegarde exécutée ; restauration MySQL isolée sans réseau ni port publiée testée, comptes/migrations/triggers concordants, conteneur et volume de restauration supprimés. Configuration partagée Caddy incluse dans les sauvegardes suivantes.
+
+Mesure au repos après connexion : backend ARMP environ 203 Mio, MySQL 465 Mio, Nginx 4 Mio ; environ 1,7 Gio disponibles sur le VPS. Ce résultat ne remplace pas une recette de cinq examens simultanés : elle reste à faire après import par le propriétaire d'une banque réelle. Aucun test avec des questions inventées ni de signature officielle sur ce serveur.

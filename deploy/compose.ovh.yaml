@@ -1,0 +1,96 @@
+name: armp
+services:
+  mysql:
+    image: mysql:8.4.13
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 0.75
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--log-bin-trust-function-creators=ON", "--innodb-buffer-pool-size=64M", "--max-connections=30"]
+    environment:
+      MYSQL_DATABASE: armp
+      MYSQL_USER: armp
+      MYSQL_PASSWORD_FILE: /run/secrets/spring.datasource.password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+    secrets:
+      - source: db_password
+        target: spring.datasource.password
+      - mysql_root_password
+    volumes: [mysql_data:/var/lib/mysql]
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$(cat /run/secrets/spring.datasource.password)" mysql -h 127.0.0.1 -u armp -D armp -e "SELECT 1" >/dev/null']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    logging: &logging
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  api:
+    image: armp-api:${ARMP_IMAGE_TAG:?Set ARMP_IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+    environment:
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/armp
+      SPRING_DATASOURCE_USERNAME: armp
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "8"
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError
+      ARMP_SESSION_COOKIE_SECURE: "true"
+      ARMP_ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+      ARMP_CERTIFICATES_TEST_ENABLED: "true"
+      # Legacy QR links are not displayed on certificates (A-104).
+      # Keep the local-only origin required by that dormant component.
+      ARMP_CERTIFICATES_TEST_QR_ORIGIN: http://127.0.0.1:18080
+      ARMP_CERTIFICATE_FONT_DIR: /app/certificate-fonts
+    secrets:
+      - source: db_password
+        target: spring.datasource.password
+      - admin_password
+    volumes: [./certificate-fonts:/app/certificate-fonts:ro]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 45s
+    networks: [database, web]
+    depends_on:
+      mysql: {condition: service_healthy}
+    logging: *logging
+  nginx:
+    image: armp-web:${ARMP_IMAGE_TAG:?Set ARMP_IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 96m
+    cpus: 0.25
+    networks:
+      web:
+      edge:
+        aliases: [armp-web]
+    depends_on: [api]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/api/v1/health]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    logging: *logging
+volumes:
+  mysql_data:
+networks:
+  database:
+    internal: true
+  web:
+    internal: true
+  edge:
+    external: true
+    name: ${ARMP_EDGE_NETWORK:-est-qcm_edge}
+secrets:
+  db_password:
+    file: ./secrets/db_password
+    name: armp_db_password
+    # Spring configtree uses the mounted basename as the property name.
+  mysql_root_password:
+    file: ./secrets/mysql_root_password
+  admin_password:
+    file: ./secrets/admin_password

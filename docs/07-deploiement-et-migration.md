@@ -30,6 +30,8 @@ Prérequis de passage. Les fonctionnalités sont vérifiées progressivement sur
 
 ## 4. Déploiement exemple et maintenance
 
+Depuis le 29 novembre 2026, la recette OVH partagée avec EST QCM utilise `deploy/compose.ovh.yaml` et la procédure `deploy/ovh/README.md`. Voir ADR-026 et le journal d'exécution pour les contrôles effectués. Les exemples historiques ci-dessous restent distincts de cette configuration exécutée.
+
 Les fichiers `deploy/compose.reference.yml`, `deploy/env/*.example`, `deploy/nginx/*.example` sont **des exemples non opérationnels seuls** : Codex doit fournir les Dockerfiles, dépendances, scripts de gestion des secrets, migration, healthchecks et configuration HTTPS adéquate. Ne pas exécuter en production avant test.
 
 Mises à jour hors session ; en urgence de sécurité, le responsable consigne l'impact et la procédure d'annulation (A-80). Documenter rollback : image antérieure, migration DB réversible lorsque raisonnable, sauvegarde juste avant bascule, tests smoke et contrôle des anciens certificats.
