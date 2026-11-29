@@ -1,0 +1,9 @@
+# ADR 002 — Authentification, à appliquer en P1
+
+La fenêtre de consultation post-examen est définie en P5.1. Voir [ADR 014](ADR-014-consultation-resultat.md).
+
+Session serveur, cookie HttpOnly SameSite=Lax, Secure en HTTPS, protection CSRF et rotation de l’identifiant à la connexion. En production LAN HTTP, le transport reste interceptable. Invalider transactionnellement l’ancienne session candidat sans modifier sa tentative. Stocker les mots de passe hachés et verrouiller au cinquième échec. Manager réactive le candidat avec un nouveau mot de passe. L’accès après examen a une portée limitée à la tentative et une expiration serveur. La durée reste à préciser avant P5. Le RBAC est appliqué côté serveur, avec un seul Admin et un audit append-only consultable par cet Admin.
+
+P1.2 utilise une session Servlet de 30 minutes d’inactivité. La génération de connexion stockée en MySQL est remplacée à chaque connexion candidat réussie sous verrou de ligne. Chaque requête authentifiée contrôle l’état du compte et, pour le candidat, sa génération. Les échecs sur un compte actif sont comptés en transaction. L’API renvoie le même HTTP 401 pour des identifiants incorrects, un compte absent, désactivé ou verrouillé, conformément à la règle de confidentialité du contrat API. Les erreurs CSRF restent des HTTP 403.
+
+L’amorçage facultatif lit un fichier de secret monté sur le serveur et crée une seule fois le compte technique `admin` avec un hash BCrypt. Après succès, retirer la configuration d’amorçage et son montage. En HTTPS, définir `ARMP_SESSION_COOKIE_SECURE=true` dans l’environnement du service API. Les sessions Servlet sont perdues au redémarrage. Les futures tentatives d’examen seront stockées séparément en MySQL. P1.3 devra invalider les sessions lors des transitions de gestion qui rétablissent ou modifient les droits d’un compte.

@@ -1,0 +1,57 @@
+    <section class="dashboard" aria-labelledby="dashboard-title">
+      <h1 id="dashboard-title">Dashboard</h1>
+      @if (pending()) {
+        <p role="status">Chargement des indicateurs…</p>
+      } @else if (data(); as overview) {
+        <div class="dashboard-grid">
+          <article class="exam-chart" aria-labelledby="exam-title">
+            <h2 id="exam-title">Réussites et échecs par examen</h2>
+            <p>Jusqu’aux 12 modèles ayant les résultats les plus récents.</p>
+            @if (overview.exams.length) {
+              <div class="bar-legend"><span>Réussites</span><span>Échecs</span></div>
+              <div class="bars">
+                @for (row of overview.exams; track row.code) {
+                  <div class="bar-group">
+                    <div class="bar-plot" aria-hidden="true">
+                      <i [style.height.%]="row.passed / examMax() * 100"></i>
+                      <i [style.height.%]="row.failed / examMax() * 100"></i>
+                    </div>
+                    <strong>{{ row.title }}</strong><small>{{ row.passed }} réussite(s) · {{ row.failed }} échec(s)</small>
+                  </div>
+                }
+              </div>
+            } @else { <p>Aucun résultat finalisé à afficher.</p> }
+          </article>
+          <article aria-labelledby="activity-title">
+            <h2 id="activity-title">Activité des Experts</h2>
+            <p>Opérations quotidiennes sur les 30 derniers jours (UTC).</p>
+            @if (overview.activity.length) {
+              <svg viewBox="0 0 340 115" role="img" [attr.aria-label]="'Activité quotidienne, maximum ' + activityMax() + ' opérations'">
+                <path class="chart-grid" d="M30 20H320 M30 60H320 M30 100H320" />
+                <text x="0" y="24">{{ activityMax() }}</text><text x="12" y="104">0</text>
+                <polyline [attr.points]="line()" />
+              </svg>
+              <div class="axis"><span>{{ activity()[0].date }}</span><span>{{ activity().at(-1)?.date }}</span></div>
+              <details><summary>Voir les opérations par jour</summary>
+                <ul>@for (day of overview.activity; track day.date) { <li>{{ day.date }} · {{ day.total }}</li> }</ul>
+              </details>
+            } @else { <p>Aucune opération sur cette période.</p> }
+          </article>
+          <article aria-labelledby="question-title">
+            <h2 id="question-title">Les 6 questions les plus fréquentes</h2>
+            <p>Répartition des sélections parmi les questions affichées.</p>
+            @if (questions().length) {
+              <div class="donut-layout">
+                <div class="donut" [style.background]="donut()" aria-hidden="true"></div>
+                <ul>@for (row of questions(); track row.code) {
+                  <li><i [style.background]="row.color" aria-hidden="true"></i>{{ row.prompt }} · {{ row.selections }}</li>
+                }</ul>
+              </div>
+            } @else { <p>Aucun tirage enregistré.</p> }
+          </article>
+        </div>
+      } @else {
+        <p [attr.role]="error() ? 'alert' : null">{{ error() || 'Connectez-vous avec un compte Admin ou Manager.' }}</p>
+      }
+    </section>
+

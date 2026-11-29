@@ -1,0 +1,15 @@
+# EXEMPLE : à adapter à DNS, chemins de certificat, sécurité reverse proxy.
+server {
+  listen 80;
+  server_name __HOSTNAME__;
+  return 301 https://$host$request_uri;
+}
+server {
+  listen 443 ssl http2;
+  server_name __HOSTNAME__;
+  ssl_certificate __FULLCHAIN_PEM__;
+  ssl_certificate_key __PRIVATE_KEY_PEM__;
+  add_header Strict-Transport-Security "max-age=31536000" always;
+  # Servir ici les assets Angular compilés ; proxy backend sur /api/. À implémenter avec les Dockerfiles finaux.
+  location /api/ { proxy_pass http://api:8080/api/; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https; }
+}

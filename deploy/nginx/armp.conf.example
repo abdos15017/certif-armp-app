@@ -1,0 +1,7 @@
+# EXEMPLE : HTTP interne, ne doit être servi que sur une interface LAN filtrée.
+server {
+  listen 80;
+  server_name __INTRANET_HOSTNAME__;
+  # Actifs Angular à déployer sous le webroot défini par la vraie image Docker.
+  location /api/ { proxy_pass http://api:8080/api/; proxy_set_header Host $host; }
+}

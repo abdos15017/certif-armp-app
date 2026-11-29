@@ -1,0 +1,2197 @@
+openapi: 3.1.0
+info:
+  title: ARMP Certification API
+  version: 0.1.0-contract
+  description: >-
+    Contrat initial de référence, à compléter par Codex au fur et à mesure des phases.
+    Source métier prioritaire : docs/02-registre-arbitrages.md.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /sessions/{sessionId}/candidates:
+    post:
+      tags: [Sessions]
+      summary: Manager ajoute des candidats actifs à une session programmée ou en cours
+      description: Inscription idempotente ; tirage individuel à l’inscription pour les sessions récentes. Ne relance pas une tentative terminée ou annulée.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidateIds]
+              properties:
+                candidateIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Session mise à jour
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduledSession'}
+        '400': {description: Liste invalide}
+        '403': {description: Réservé au Manager}
+        '409': {description: Session fermée, candidat inactif ou stock insuffisant}
+  /attempts/{attemptId}/heartbeat:
+    post:
+      tags: [Sessions]
+      summary: Signal de présence léger du candidat propriétaire
+      description: Toutes les cinq secondes pendant le passage ; une absence supérieure à trente secondes annule la tentative. Aucun corrigé ni question dans la réponse.
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: État et horloge serveur
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptPulse'}
+        '401': {description: Connexion remplacée ou expirée}
+        '403': {description: Réservé au candidat}
+        '404': {description: Tentative inexistante ou non possédée}
+  /attempts/{attemptId}/network-incident:
+    post:
+      tags: [Sessions]
+      summary: Annule uniquement la tentative du candidat connecté après coupure réseau
+      description: Idempotent, réponses conservées, aucune tentative consommée ; ne modifie pas les résultats déjà finalisés.
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: État de la tentative
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptPulse'}
+        '401': {description: Connexion expirée}
+        '403': {description: Réservé au candidat}
+        '404': {description: Tentative inexistante ou non possédée}
+  /admin/notifications/{id}/decision:
+    post:
+      tags: [Comptes]
+      summary: Admin approuve ou refuse une demande de réactivation après examen
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved]
+              properties:
+                approved: {type: boolean}
+      responses:
+        '200': {description: Décision enregistrée, compte activé uniquement si approuvé}
+        '400': {description: Décision manquante}
+        '403': {description: Réservé à Admin}
+        '404': {description: Demande inexistante}
+        '409': {description: Demande déjà décidée ou état du compte incompatible}
+  /candidate/sessions:
+    get:
+      summary: Sessions personnelles du candidat connecté
+      description: CANDIDATE uniquement. Liste limitée à 100 sessions, sans questions ni corrigés.
+      responses:
+        '200':
+          description: Inscriptions personnelles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string, format: uuid}
+                    title: {type: string}
+                    status: {type: string}
+                    scheduledAt: {type: string, format: date-time}
+                    durationMinutes: {type: integer}
+                    admission: {type: [string, 'null']}
+                    attemptId: {type: [string, 'null'], format: uuid}
+                    attemptStatus: {type: [string, 'null']}
+                    language: {type: [string, 'null']}
+                    readyLanguage: {type: [string, 'null']}
+                    serverNow: {type: string, format: date-time}
+        '401': {description: Session invalide}
+        '403': {description: Rôle interdit}
+  /certificate-signatory:
+    get:
+      summary: Signataire courant (ADMIN)
+      responses:
+        '200':
+          description: Identifiant de version et nom du président, sans contenu de signature
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: [string, 'null'], format: uuid}
+                  name: {type: string}
+    post:
+      summary: Nouvelle version du président et de sa signature (ADMIN, CSRF)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name, file]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                expectedId: {type: string, description: Version courante ou chaîne vide pour la première configuration}
+                file: {type: string, format: binary, description: PNG ou JPEG de 2 Mo maximum et dimensions de 3000 pixels maximum}
+      responses:
+        '200': {description: Nouvelle version enregistrée et auditée}
+        '400': {description: Nom ou image invalide}
+        '409': {description: Configuration modifiée depuis le chargement}
+  /certificate-signatory/history:
+    get:
+      summary: Historique privé des présidents et signatures (ADMIN)
+      description: Versions conservées sans suppression, triées par enregistrement décroissant. Dates d’enregistrement et non dates de nomination.
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      responses:
+        '200':
+          description: Liste sans les images, sans mise en cache
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  total: {type: integer, format: int64}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, createdAt, current]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        createdAt: {type: string, format: date-time}
+                        current: {type: boolean}
+        '400': {description: Pagination invalide}
+        '401': {description: Authentification requise}
+        '403': {description: Accès réservé Admin}
+  /certificate-signatory/history/{id}/signature:
+    get:
+      summary: Signature privée d’une version historique (ADMIN)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Image PNG sans mise en cache
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '400': {description: Identifiant invalide}
+        '401': {description: Authentification requise}
+        '403': {description: Accès réservé Admin}
+        '404': {description: Version inexistante}
+  /certificate-signatory/signature:
+    get:
+      summary: Image privée du signataire courant (ADMIN)
+      responses:
+        '200':
+          description: PNG sans mise en cache
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '404': {description: Aucune signature configurée}
+  /attempts/{attemptId}/justification:
+    get:
+      summary: Justificatif de participation après échec
+      description: Même contrôle de propriété et de session limitée à 15 minutes que le résultat, après désactivation. Aucune bonne réponse. Document TEST - NON VALABLE en environnement de test.
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Justificatif PDF, ne constitue pas un certificat
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {description: Session absente}
+        '404': {description: Tentative non accessible, non échouée ou délai expiré}
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      summary: Fournit le jeton CSRF de la session
+      security: []
+      responses:
+        '200':
+          description: Jeton à transmettre dans X-CSRF-TOKEN
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, headerName, parameterName]
+                properties:
+                  token: {type: string}
+                  headerName: {type: string, const: X-CSRF-TOKEN}
+                  parameterName: {type: string, const: _csrf}
+  /auth/login:
+    post:
+      summary: Connexion utilisateur, compteur des échecs et verrouillage après 5 essais
+      tags: [Auth]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Session serveur établie et cookie renouvelé. Redemander un jeton CSRF.
+        '400':
+          description: Corps JSON invalide
+        '401':
+          description: Connexion refusée
+        '403':
+          description: Jeton CSRF manquant ou invalide
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Profil personnel de l’utilisateur connecté
+      responses:
+        '200':
+          description: Profil courant
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AccountDetails'
+                  - type: object
+                    required: [id, role, username, status]
+                    properties:
+                      id: {type: string, format: uuid}
+                      role: {type: string, enum: [ADMIN, MANAGER, EXPERT, CANDIDATE]}
+                      username: {type: string}
+                      status: {type: string, enum: [ACTIVE]}
+        '401':
+          description: Non authentifié
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Invalide la session serveur courante
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Session invalidée
+        '401':
+          description: Non authentifié
+        '403':
+          description: Jeton CSRF manquant ou invalide
+  /users:
+    get:
+      tags: [Comptes]
+      summary: Liste des comptes du rôle autorisé, par pages de 100
+      parameters:
+        - name: role
+          in: query
+          required: true
+          schema: {type: string, enum: [MANAGER, EXPERT, CANDIDATE]}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Page de comptes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ManagedAccount'}
+        '403': {description: Rôle non autorisé}
+    post:
+      tags: [Comptes]
+      summary: Crée un compte dans le périmètre de l’acteur
+      description: Le Manager fournit le NNI, le genre, le lieu de naissance et une date antérieure à 2007 pour un Expert ou un Candidat.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AccountDetails'
+                - type: object
+                  required: [role, username, password]
+                  properties:
+                    role: {type: string, enum: [MANAGER, EXPERT, CANDIDATE]}
+                    username: {type: string, maxLength: 100, description: NNI de dix chiffres pour un candidat}
+                    nni: {type: [string, 'null'], pattern: '^[0-9]{10}$', description: Obligatoire pour un Expert. Ne sert pas à la connexion.}
+                    password: {$ref: '#/components/schemas/NewPassword'}
+      responses:
+        '201':
+          description: Compte créé
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedAccount'}
+        '400': {description: Champs invalides}
+        '403': {description: Action interdite}
+        '409': {description: Identifiant déjà attribué}
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Comptes]
+      summary: Consulte le compte autorisé
+      responses:
+        '200': {$ref: '#/components/responses/ManagedAccount'}
+        '403': {description: Action interdite}
+        '404': {description: Compte introuvable}
+    patch:
+      tags: [Comptes]
+      summary: Remplace le nom, le prénom et le téléphone et peut modifier les données de naissance et de genre
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccountDetails'}
+      responses:
+        '200': {$ref: '#/components/responses/ManagedAccount'}
+        '400': {description: Profil invalide}
+        '403': {description: Action interdite}
+        '404': {description: Compte introuvable}
+  /users/{id}/disable:
+    post:
+      tags: [Comptes]
+      summary: Désactive un compte actif
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/ManagedAccount'}
+        '403': {description: Action interdite}
+        '404': {description: Compte introuvable}
+        '409': {description: État incompatible}
+  /users/{id}/unlock:
+    post:
+      tags: [Comptes]
+      summary: Déverrouille un compte verrouillé
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/ManagedAccount'}
+        '403': {description: Action interdite}
+        '404': {description: Compte introuvable}
+        '409': {description: État incompatible}
+  /users/{id}/reset-password:
+    post:
+      tags: [Comptes]
+      summary: Remplace le mot de passe candidat sans modifier son état
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {$ref: '#/components/schemas/NewPassword'}
+      responses:
+        '200': {$ref: '#/components/responses/ManagedAccount'}
+        '400': {description: Mot de passe invalide ou identique}
+        '403': {description: Action interdite}
+        '404': {description: Compte introuvable}
+        '409': {description: État incompatible}
+  /users/{id}/reactivate:
+    post:
+      tags: [Comptes]
+      summary: Réactive un compte désactivé avec un nouveau mot de passe
+      description: Admin pour un Manager. Manager pour un Candidat ; après examen finalisé, crée une demande soumise à Admin et retourne le compte encore désactivé.
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {$ref: '#/components/schemas/NewPassword'}
+      responses:
+        '200': {$ref: '#/components/responses/ManagedAccount'}
+        '400': {description: Mot de passe invalide ou identique}
+        '403': {description: Action interdite}
+        '404': {description: Compte introuvable}
+        '409': {description: État incompatible}
+  /categories:
+    get:
+      tags: [Banque]
+      summary: Liste les catégories
+      description: Expert
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/BankCategory'}}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+    post:
+      tags: [Banque]
+      summary: Crée une catégorie bilingue
+      description: Expert
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BankCategoryInput'}
+      responses:
+        '201':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BankCategory'}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '409': {description: État incompatible ou code déjà attribué}
+  /categories/{id}/archive:
+    post:
+      tags: [Banque]
+      summary: Archive une catégorie
+      description: Expert
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Opération réussie
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '404': {description: Ressource introuvable}
+  /questions:
+    post:
+      tags: [Banque]
+      summary: Crée une question et son premier brouillon
+      description: Expert
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewQuestion'}
+      responses:
+        '201':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionVersion'}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '409': {description: État incompatible ou code déjà attribué}
+  /questions/{id}/versions:
+    post:
+      tags: [Banque]
+      summary: Crée une nouvelle version brouillon
+      description: Expert
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuestionContent'}
+      responses:
+        '201':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionVersion'}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '404': {description: Ressource introuvable}
+        '409': {description: État incompatible ou code déjà attribué}
+  /question-approvals:
+    get:
+      tags: [Banque]
+      summary: Liste des versions actuellement soumises au Manager
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: File des versions soumises
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/QuestionVersionSummary'}}
+        '403': {description: Réservé au Manager}
+  /question-approvals/{id}:
+    get:
+      tags: [Banque]
+      summary: Consulte une version encore soumise
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Version soumise
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionVersion'}
+        '403': {description: Réservé au Manager}
+        '404': {description: Version absente de la file}
+  /exam-templates/categories:
+    get:
+      tags: [Modèles]
+      summary: Références de catégories pour l’éditeur de modèles du Manager
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Références de catégories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, code, nameFr, archived]
+                  properties:
+                    id: {type: string, format: uuid}
+                    code: {type: string}
+                    nameFr: {type: string}
+                    archived: {type: boolean}
+        '403': {description: Réservé au Manager}
+  /question-versions:
+    get:
+      tags: [Banque]
+      summary: Liste les versions et leurs états
+      description: Expert ou Admin
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/QuestionVersionStatus'}
+      responses:
+        '200':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/QuestionVersionSummary'}}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+  /question-versions/{id}:
+    get:
+      tags: [Banque]
+      summary: Consulte une version avec son corrigé
+      description: Expert ou Admin
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+      responses:
+        '200':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionVersion'}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '404': {description: Ressource introuvable}
+  /question-versions/{id}/submit:
+    post:
+      tags: [Banque]
+      summary: Soumet un brouillon
+      description: Expert
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionVersion'}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '404': {description: Ressource introuvable}
+        '409': {description: État incompatible ou code déjà attribué}
+  /question-versions/{id}/approve:
+    post:
+      tags: [Banque]
+      summary: Approuve une version soumise
+      description: Manager
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionVersion'}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '404': {description: Ressource introuvable}
+        '409': {description: État incompatible ou code déjà attribué}
+  /question-versions/{id}/reject:
+    post:
+      tags: [Banque]
+      summary: Rejette une version soumise
+      description: Manager
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionVersion'}
+        '400': {description: Paramètres invalides}
+        '401': {description: Session requise}
+        '403': {description: Accès refusé}
+        '404': {description: Ressource introuvable}
+        '409': {description: État incompatible ou code déjà attribué}
+  /question-imports/template:
+    get:
+      tags: [Import Excel]
+      summary: Télécharge le modèle XLSX vide
+      description: Réservé à l’Expert.
+      responses:
+        '200':
+          description: Modèle de classeur
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '403': {description: Accès refusé}
+  /question-imports/preview:
+    post:
+      tags: [Import Excel]
+      summary: Prévisualise le classeur sans créer de questions
+      description: Réservé à l’Expert propriétaire de la prévisualisation.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, level]
+              properties:
+                level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED], description: Niveau choisi dans le formulaire pour tout le lot}
+                file: {type: string, format: binary, description: Classeur XLSX de 2 Mio maximum}
+      responses:
+        '200': {$ref: '#/components/responses/QuestionImportResult'}
+        '400': {description: Classeur invalide}
+        '403': {description: Accès refusé}
+        '413': {description: Fichier trop volumineux}
+  /question-imports/{id}/commit:
+    post:
+      tags: [Import Excel]
+      summary: Confirme la prévisualisation avec les mêmes octets et le même niveau
+      description: Réservé à l’Expert propriétaire de la prévisualisation.
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, level]
+              properties:
+                level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED], description: Niveau choisi dans le formulaire pour tout le lot}
+                file: {type: string, format: binary, description: Classeur XLSX de 2 Mio maximum}
+      responses:
+        '200': {$ref: '#/components/responses/QuestionImportResult'}
+        '400': {description: Classeur invalide}
+        '403': {description: Accès refusé}
+        '404': {description: Prévisualisation introuvable}
+        '409': {description: Le fichier diffère de la prévisualisation}
+        '413': {description: Fichier trop volumineux}
+  /question-imports/{id}/report:
+    get:
+      tags: [Import Excel]
+      summary: Télécharge le rapport JSON du lot confirmé
+      description: Réservé à l’Expert propriétaire du lot.
+      parameters:
+        - $ref: '#/components/parameters/BankId'
+      responses:
+        '200': {$ref: '#/components/responses/QuestionImportResult'}
+        '403': {description: Accès refusé}
+        '404': {description: Rapport introuvable}
+  /exam-templates:
+    get:
+      summary: Liste les modèles et leur version courante
+      description: Admin ou Manager.
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Page de modèles
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/TemplateSummary'}}
+        '403': {description: Rôle interdit}
+    post:
+      summary: Crée un modèle et son premier brouillon
+      description: Manager uniquement.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parameters]
+              properties:
+                code: {type: string, minLength: 1, maxLength: 100}
+                parameters: {$ref: '#/components/schemas/TemplateParameters'}
+      responses:
+        '201': {$ref: '#/components/responses/TemplateVersion'}
+        '400': {description: Paramètres invalides}
+        '403': {description: Action interdite}
+        '409': {description: Code déjà attribué ou catégorie indisponible}
+  /exam-templates/versions/{versionId}:
+    get:
+      summary: Consulte une version de modèle
+      description: Admin ou Manager.
+      parameters:
+        - $ref: '#/components/parameters/TemplateVersionId'
+      responses:
+        '200': {$ref: '#/components/responses/TemplateVersion'}
+        '403': {description: Action interdite}
+        '404': {description: Version introuvable}
+  /exam-templates/{id}/versions/{versionId}/revise:
+    post:
+      summary: Remplace les paramètres par un nouveau brouillon
+      description: Manager uniquement.
+      parameters:
+        - $ref: '#/components/parameters/TemplateId'
+        - $ref: '#/components/parameters/TemplateVersionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TemplateParameters'}
+      responses:
+        '201': {$ref: '#/components/responses/TemplateVersion'}
+        '403': {description: Action interdite}
+        '404': {description: Modèle introuvable}
+        '409': {description: Version obsolète, état incompatible ou catégorie indisponible}
+  /exam-templates/{id}/versions/{versionId}/submit:
+    post:
+      summary: Soumet le brouillon courant
+      description: Manager uniquement.
+      parameters:
+        - $ref: '#/components/parameters/TemplateId'
+        - $ref: '#/components/parameters/TemplateVersionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/TemplateVersion'}
+        '403': {description: Action interdite}
+        '404': {description: Modèle introuvable}
+        '409': {description: Version obsolète, état incompatible ou catégorie indisponible}
+  /exam-templates/{id}/versions/{versionId}/approve:
+    post:
+      summary: Valide le modèle soumis
+      description: Admin uniquement.
+      parameters:
+        - $ref: '#/components/parameters/TemplateId'
+        - $ref: '#/components/parameters/TemplateVersionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/TemplateVersion'}
+        '403': {description: Action interdite}
+        '404': {description: Modèle introuvable}
+        '409': {description: Version obsolète, état incompatible ou catégorie indisponible}
+  /exam-templates/{id}/versions/{versionId}/reject:
+    post:
+      summary: Rejette le modèle soumis
+      description: Admin uniquement.
+      parameters:
+        - $ref: '#/components/parameters/TemplateId'
+        - $ref: '#/components/parameters/TemplateVersionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/TemplateVersion'}
+        '403': {description: Action interdite}
+        '404': {description: Modèle introuvable}
+        '409': {description: Version obsolète, état incompatible ou catégorie indisponible}
+  /exam-templates/{id}/versions/{versionId}/activate:
+    post:
+      summary: Active le modèle validé et crée automatiquement sa session ouverte
+      description: Manager uniquement. Session intitulée « Session » suivie du titre du modèle, à approuver par Admin puis déclencher par Manager.
+      parameters:
+        - $ref: '#/components/parameters/TemplateId'
+        - $ref: '#/components/parameters/TemplateVersionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/TemplateVersion'}
+        '403': {description: Action interdite}
+        '404': {description: Modèle introuvable}
+        '409': {description: Version obsolète, état incompatible ou catégorie indisponible}
+  /sessions:
+    post:
+      tags: [Sessions]
+      summary: Manager programme une session et fige un tirage indépendant par candidat
+      description: Refuse si modèle inactif ou banque globalement insuffisante.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [templateId, scheduledAt, candidateIds]
+              properties:
+                templateId: {type: string, format: uuid}
+                scheduledAt: {type: string, format: date-time, description: Instant futur avec fuseau}
+                openEnded: {type: boolean, default: true, description: Sans fin de session et avec durée individuelle au démarrage candidat}
+                candidateIds:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: {type: string, format: uuid}
+      responses:
+        '201':
+          description: Session programmée et tirage figé
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduledSession'}
+        '400': {description: Paramètres ou candidats invalides}
+        '403': {description: Action réservée au Manager}
+        '404': {description: Modèle introuvable}
+        '409':
+          description: Conflit de modèle, planning ou capacité
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum: [TEMPLATE_NOT_ACTIVE, CANDIDATE_SCHEDULE_OVERLAP, EXAM_BANK_CAPACITY_INSUFFICIENT]
+  /sessions/{sessionId}:
+    get:
+      tags: [Sessions]
+      summary: Consulte les métadonnées de session
+      description: Réservé à Admin et Manager.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduledSession'}
+        '403': {description: Accès refusé}
+        '404': {description: Session introuvable}
+  /sessions/{sessionId}/approve:
+    post:
+      summary: Approbation Admin obligatoire avant démarrage par le Manager
+      description: Session programmée uniquement. Idempotent et audité. Concerne aussi les sessions encore programmées au déploiement.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Session approuvée
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduledSession'}
+        '403': {description: Admin requis}
+        '404': {description: Session absente}
+        '409': {description: Session non programmée}
+  /sessions/{sessionId}/start:
+    post:
+      tags: [Sessions]
+      summary: Manager déclenche la session approuvée par Admin, selon le mode
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Démarrage accepté et stable en cas de rejeu
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SessionTiming'}
+        '409':
+          description: Transition non autorisée
+  /sessions/{sessionId}/cancel:
+    post:
+      tags: [Sessions]
+      summary: Annuler la session avec motif obligatoire, ne pas consommer les tentatives
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '204':
+          description: Annulée, historisée et tentatives non consommées
+  /sessions/{sessionId}/ready:
+    post:
+      tags: [Sessions]
+      summary: Signale la présence et le choix FR ou AR
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LanguageChoice'}
+      responses:
+        '204':
+          description: Opération réussie
+        '403': {description: Action interdite}
+        '404': {description: Session ou inscription introuvable}
+        '409': {description: Transition incompatible}
+  /sessions/{sessionId}/enter:
+    post:
+      tags: [Sessions]
+      summary: Ouvre ou retrouve la tentative du candidat admis
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LanguageChoice'}
+      responses:
+        '200':
+          description: Opération réussie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnAttempt'}
+        '403': {description: Action interdite}
+        '404': {description: Session ou inscription introuvable}
+        '409': {description: Transition incompatible}
+  /sessions/{sessionId}/late-admissions:
+    post:
+      tags: [Sessions]
+      summary: Décide de l’admission tardive
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LateAdmission'}
+      responses:
+        '204':
+          description: Opération réussie
+        '403': {description: Action interdite}
+        '404': {description: Session ou inscription introuvable}
+        '409': {description: Transition incompatible}
+  /sessions/{sessionId}/my-attempt:
+    get:
+      tags: [Sessions]
+      summary: Consulte les métadonnées de sa propre tentative
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Tentative
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnAttempt'}
+        '403': {description: Action interdite}
+        '404': {description: Tentative introuvable}
+  /attempts/me/current:
+    get:
+      tags: [Attempts]
+      summary: Restitue la tentative active du candidat dans sa langue et son ordre
+      responses:
+        '200':
+          description: Questions et réponses sauvegardées sans corrigé
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateAttemptView'}
+        '403': {description: Action interdite}
+        '404': {description: Tentative active introuvable}
+        '409': {description: Tentative clôturée pendant la lecture}
+  /attempts/{attemptId}/answers/{questionVersionId}:
+    put:
+      tags: [Attempts]
+      summary: Sauvegarder une réponse (option A/B/C/D ou null), sans révéler la correction
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: questionVersionId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerUpdate'
+      responses:
+        '200':
+          description: Accusé de sauvegarde serveur et numéro de révision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [savedAt, serverRevision]
+                properties:
+                  savedAt: {type: string, format: date-time}
+                  serverRevision: {type: integer, minimum: 1}
+        '400': {description: Code ou révision invalide}
+        '403': {description: Action interdite}
+        '404': {description: Tentative ou question introuvable}
+        '409':
+          description: Tentative clôturée ou révision en conflit
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string, enum: [ATTEMPT_CLOSED, ANSWER_REVISION_CONFLICT]}
+                  serverRevision: {type: integer, minimum: 0}
+  /attempts/{attemptId}/submit:
+    post:
+      tags: [Attempts]
+      summary: Soumettre une tentative et calculer le score côté serveur
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmed]
+              properties:
+                confirmed: {type: boolean, const: true}
+      responses:
+        '200':
+          description: Accusé de clôture. Le compte de passage est désactivé et le cookie courant permet la consultation du résultat.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, finalizedAt]
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, const: FINALIZED}
+                  finalizedAt: {type: string, format: date-time}
+        '400': {description: Confirmation obligatoire}
+        '401': {description: Session invalide ou compte de passage désactivé}
+        '403': {description: Action interdite}
+        '404': {description: Tentative introuvable}
+        '409':
+          description: Clôture concurrente ou tentative invalide
+  /attempts/{attemptId}/result:
+    get:
+      tags: [Attempts]
+      summary: Consulte le score et le statut après clôture
+      description: Le cookie courant donne accès à cette seule tentative pendant 15 minutes après clôture. L’annulation et la réactivation révoquent cet accès.
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+      responses:
+        '200':
+          description: Résultat sans corrigé
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [score_percent, status]
+                properties:
+                  score_percent: {type: number, minimum: 0, maximum: 100}
+                  status: {type: string, enum: [ADMITTED, FAILED]}
+        '401': {description: Connexion candidate d’origine requise}
+        '404': {description: Résultat indisponible pour cette connexion}
+  /attempts/{attemptId}/certificate:
+    get:
+      tags: [Certificates]
+      summary: Télécharge le certificat d’une tentative admise
+      description: Même cookie et même fenêtre de consultation que le résultat. Disponible lorsque l’émission est activée. PDF bilingue avec président configuré, nom complet candidat, NNI, date et lieu de naissance ; sans QR visible, mention TEST, version ni UTC.
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+      responses:
+        '200':
+          description: PDF marqué TEST — NON VALABLE
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {description: Connexion candidate d’origine requise}
+        '404': {description: Certificat indisponible pour cette connexion}
+  /certificates/verify:
+    get:
+      tags: [Certificates]
+      summary: Recherche un certificat de test par numéro ou par QR local
+      description: Réservé au Manager et à l’Admin dans le profil de test. Fournir soit le numéro avec version facultative, soit le jeton du QR seul.
+      parameters:
+        - in: query
+          name: number
+          schema: {type: string, pattern: '^(TEST-ARMP-[0-9]{4}-[0-9]{6,10}|ARMP-[0-9]{4}-([0-9]{4}|10000))$'}
+        - in: query
+          name: version
+          schema: {type: integer, minimum: 1}
+          description: Version imprimée. En son absence, consulte la version courante.
+        - in: query
+          name: token
+          schema: {type: string, format: uuid}
+          description: Identifiant opaque interne de version, conservé pour les anciens QR.
+      responses:
+        '200':
+          description: Authenticité, nom, niveau, date et statut uniquement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateVerification'
+        '400': {description: Sélecteur absent ou paramètres incompatibles}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+        '404': {description: Certificat de test introuvable ou sans identité figée}
+  /certificates/{number}/reprint:
+    get:
+      summary: Réédite le PDF de test courant
+      description: Manager uniquement.
+      parameters:
+        - $ref: '#/components/parameters/TestCertificateNumber'
+      responses:
+        '200':
+          description: PDF courant marqué TEST — NON VALABLE
+          headers:
+            X-Certificate-Version:
+              schema: {type: integer, minimum: 1}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '403': {description: Rôle interdit}
+        '404': {description: PDF courant indisponible}
+  /certificates/{number}/corrections:
+    post:
+      summary: Corrige le titulaire et génère une nouvelle version du PDF
+      description: Manager uniquement. Le numéro reste identique.
+      parameters:
+        - $ref: '#/components/parameters/TestCertificateNumber'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, holderName, reason]
+              properties:
+                expectedVersion: {type: integer, minimum: 1}
+                holderName: {type: string, minLength: 1, maxLength: 201}
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: Nouvelle version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [number, version, holderName]
+                properties:
+                  number: {type: string}
+                  version: {type: integer, minimum: 2}
+                  holderName: {type: string}
+        '400': {description: Champs invalides}
+        '403': {description: Rôle interdit}
+        '404': {description: Certificat introuvable}
+        '409': {description: Version obsolète ou état incompatible}
+  /certificate-requests:
+    get:
+      summary: Liste les demandes en attente
+      description: Admin uniquement.
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Page de demandes
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/TestCertificateRequest'}}
+        '403': {description: Rôle interdit}
+    post:
+      summary: Propose une révocation ou un rétablissement de test
+      description: Manager uniquement.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [number, action, reason]
+              properties:
+                number: {type: string, pattern: '^(TEST-ARMP-[0-9]{4}-[0-9]{6,10}|ARMP-[0-9]{4}-([0-9]{4}|10000))$'}
+                action: {type: string, enum: [REVOKE, REINSTATE]}
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '201': {$ref: '#/components/responses/TestCertificateRequest'}
+        '400': {description: Motif ou action invalide}
+        '403': {description: Rôle interdit}
+        '404': {description: Certificat introuvable}
+        '409': {description: Demande en attente ou état incompatible}
+  /certificate-requests/{id}:
+    get:
+      summary: Consulte une demande et sa décision
+      description: Admin ou Manager.
+      parameters:
+        - $ref: '#/components/parameters/CertificateRequestId'
+      responses:
+        '200': {$ref: '#/components/responses/TestCertificateRequest'}
+        '403': {description: Rôle interdit}
+        '404': {description: Demande introuvable}
+  /certificate-requests/{id}/decision:
+    post:
+      summary: Approuve ou rejette une demande en attente
+      description: Admin uniquement.
+      parameters:
+        - $ref: '#/components/parameters/CertificateRequestId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved, reason]
+              properties:
+                approved: {type: boolean}
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200': {$ref: '#/components/responses/TestCertificateRequest'}
+        '400': {description: Décision ou motif invalide}
+        '403': {description: Rôle interdit}
+        '404': {description: Demande introuvable}
+        '409': {description: Demande déjà traitée ou état incompatible}
+  /audit-events:
+    get:
+      tags: [Audit]
+      summary: Consulte le journal d’audit
+      description: Admin uniquement. Tri par identifiant décroissant.
+      parameters:
+        - in: query
+          name: action
+          schema:
+            type: string
+            enum: [ACCOUNT_CREATED, ACCOUNT_PROFILE_UPDATED, ACCOUNT_DISABLED, ACCOUNT_UNLOCKED, ACCOUNT_PASSWORD_RESET, ACCOUNT_REACTIVATED, LOGIN_SUCCEEDED, LOGIN_FAILED, LOGOUT, CATEGORY_CREATED, CATEGORY_ARCHIVED, QUESTION_CREATED, QUESTION_REVISED, QUESTION_SUBMITTED, QUESTION_APPROVED, QUESTION_REJECTED, QUESTION_IMPORT_COMMITTED, MODEL_CREATED, MODEL_SUBMITTED, MODEL_APPROVED, MODEL_REJECTED, MODEL_ACTIVATED, ATTEMPT_FINALIZED, SESSION_SCHEDULED, SESSION_STARTED, SESSION_CANCELLED, SESSION_COMPLETED, MODEL_REVISED, TEST_CERTIFICATE_ISSUED, TEST_CERTIFICATE_CORRECTED, CERTIFICATE_REQUESTED, CERTIFICATE_REQUEST_APPROVED, CERTIFICATE_REQUEST_REJECTED]
+        - in: query
+          name: before
+          description: Identifiant de la dernière entrée de la page précédente, exclu
+          schema: {type: integer, format: int64, minimum: 1}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: Page du journal
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}
+        '400': {description: Filtre ou pagination invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Réservé à l’Admin}
+  /audit-events/export:
+    get:
+      tags: [Audit]
+      summary: Télécharge en Excel les événements de la page affichée
+      description: Admin uniquement. Le fichier contient les événements demandés par identifiant, triés du plus récent au plus ancien par identifiant.
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            uniqueItems: true
+            items: {type: integer, format: int64, minimum: 1}
+      responses:
+        '200':
+          description: Classeur du journal
+          headers:
+            Cache-Control:
+              schema: {type: string, example: no-store}
+            Content-Disposition:
+              schema: {type: string, example: attachment; filename=journal-audit-armp.xlsx}
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '400': {description: Liste d’identifiants invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Réservé à l’Admin}
+        '404': {description: Au moins un événement est introuvable}
+  /reports/dashboard:
+    get:
+      tags: [Reporting]
+      summary: Synthèse graphique du dashboard Admin et Manager
+      responses:
+        '200':
+          description: Résultats par modèle, activité quotidienne UTC et six questions les plus tirées
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exams, activityFrom, activity, questions]
+                properties:
+                  exams:
+                    type: array
+                    maxItems: 12
+                    items:
+                      type: object
+                      required: [code, title, passed, failed]
+                      properties:
+                        code: {type: string}
+                        title: {type: string}
+                        passed: {type: integer, format: int64, minimum: 0}
+                        failed: {type: integer, format: int64, minimum: 0}
+                  activityFrom: {type: string, format: date}
+                  activity:
+                    type: array
+                    maxItems: 30
+                    items:
+                      type: object
+                      required: [date, total]
+                      properties:
+                        date: {type: string, format: date}
+                        total: {type: integer, format: int64, minimum: 1}
+                  questions:
+                    type: array
+                    maxItems: 6
+                    items:
+                      type: object
+                      required: [code, prompt, selections]
+                      properties:
+                        code: {type: string}
+                        prompt: {type: string}
+                        selections: {type: integer, format: int64, minimum: 1}
+        '401': {description: Connexion requise}
+        '403': {description: Réservé à l’Admin et au Manager}
+  /reports/activity:
+    get:
+      tags: [Reporting]
+      summary: Compte les événements d’activité par action
+      description: Admin uniquement. Agrégats du journal sans identifiant ni détail individuel.
+      parameters:
+        - name: from
+          in: query
+          description: Jour UTC de début inclus
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          description: Jour UTC de fin exclu
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Actions présentes dans la période, triées par code
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [action, total]
+                  properties:
+                    action: {type: string}
+                    total: {type: integer, format: int64, minimum: 1}
+        '400': {description: Période invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Réservé à l’Admin}
+  /reports/pedagogical-activity:
+    get:
+      tags: [Reporting]
+      summary: Agrège la rédaction, les décisions sur les versions et les imports confirmés
+      description: Admin ou Manager. Les questions créées incluent les lignes importées. Aucun identifiant ni détail individuel.
+      parameters:
+        - name: from
+          in: query
+          description: Jour UTC de début inclus
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          description: Jour UTC de fin exclu
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Compteurs de la période, à zéro en l’absence d’activité
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questionsCreated, questionsRevised, questionsSubmitted, questionsApproved, questionsRejected, importsCommitted, rowsAccepted, rowsIgnored, rowsRejected]
+                properties:
+                  questionsCreated: {type: integer, format: int64, minimum: 0}
+                  questionsRevised: {type: integer, format: int64, minimum: 0}
+                  questionsSubmitted: {type: integer, format: int64, minimum: 0}
+                  questionsApproved: {type: integer, format: int64, minimum: 0}
+                  questionsRejected: {type: integer, format: int64, minimum: 0}
+                  importsCommitted: {type: integer, format: int64, minimum: 0}
+                  rowsAccepted: {type: integer, format: int64, minimum: 0}
+                  rowsIgnored: {type: integer, format: int64, minimum: 0}
+                  rowsRejected: {type: integer, format: int64, minimum: 0}
+        '400': {description: Période invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+  /reports/approval-queues/questions:
+    get:
+      tags: [Reporting]
+      summary: Compte les versions de questions à approuver
+      responses:
+        '200':
+          description: État courant de la file du Manager
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pendingQuestions]
+                properties:
+                  pendingQuestions: {type: integer, format: int64, minimum: 0}
+        '401': {description: Connexion requise}
+        '403': {description: Réservé au Manager}
+  /reports/approval-queues/admin:
+    get:
+      tags: [Reporting]
+      summary: Compte les modèles soumis et les demandes sur les certificats de test en attente
+      responses:
+        '200':
+          description: État courant des files de l’Admin
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submittedTemplates, pendingRevocations, pendingReinstatements]
+                properties:
+                  submittedTemplates: {type: integer, format: int64, minimum: 0}
+                  pendingRevocations: {type: integer, format: int64, minimum: 0}
+                  pendingReinstatements: {type: integer, format: int64, minimum: 0}
+        '401': {description: Connexion requise}
+        '403': {description: Réservé à l’Admin}
+  /reports/exams:
+    get:
+      tags: [Reporting]
+      summary: Agrège les examens par niveau et au total
+      description: Admin ou Manager. Le total porte un niveau nul.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportSession'
+        - $ref: '#/components/parameters/ReportTemplate'
+        - $ref: '#/components/parameters/ReportLevel'
+        - $ref: '#/components/parameters/ReportStatus'
+        - $ref: '#/components/parameters/ReportManager'
+      responses:
+        '200':
+          description: Agrégats autorisés
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ExamLevelReport'}}
+        '400': {description: Filtre invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+  /reports/sessions:
+    get:
+      tags: [Reporting]
+      summary: Agrège les résultats par session
+      description: Admin ou Manager. Pages de 100 sessions.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportSession'
+        - $ref: '#/components/parameters/ReportTemplate'
+        - $ref: '#/components/parameters/ReportLevel'
+        - $ref: '#/components/parameters/ReportStatus'
+        - $ref: '#/components/parameters/ReportManager'
+        - $ref: '#/components/parameters/ReportPage'
+      responses:
+        '200':
+          description: Agrégats autorisés
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ExamSessionReport'}}
+        '400': {description: Filtre invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+  /reports/question-bank:
+    get:
+      tags: [Reporting]
+      summary: Agrège les versions et sélections par catégorie et niveau
+      description: Admin ou Expert. Pages de 100 groupes.
+      parameters:
+        - $ref: '#/components/parameters/ReportLevel'
+        - $ref: '#/components/parameters/ReportPage'
+        - in: query
+          name: categoryId
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Agrégats autorisés
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/QuestionBankReport'}}
+        '400': {description: Filtre invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+  /reports/results:
+    get:
+      tags: [Reporting]
+      summary: Liste les tentatives finalisées ou annulées
+      description: Admin ou Manager uniquement. Pages de 100 tentatives.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportSession'
+        - $ref: '#/components/parameters/ReportTemplate'
+        - $ref: '#/components/parameters/ReportLevel'
+        - $ref: '#/components/parameters/ReportStatus'
+        - $ref: '#/components/parameters/ReportManager'
+        - $ref: '#/components/parameters/ReportPage'
+        - in: query
+          name: attemptStatus
+          schema: {type: string, enum: [FINALIZED, CANCELLED]}
+      responses:
+        '200':
+          description: Page des résultats individuels
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/IndividualResult'}}
+        '400': {description: Filtre invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+  /reports/results/{attemptId}:
+    get:
+      tags: [Reporting]
+      summary: Consulte les réponses individuelles dans leur ordre de passage
+      description: Admin ou Manager uniquement. Une annulation masque le score et la décision.
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+      responses:
+        '200':
+          description: Résultat et détail des réponses
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, answers, durationMinutes, elapsedSeconds]
+                properties:
+                  durationMinutes: {type: integer}
+                  elapsedSeconds: {type: integer}
+                  result: {$ref: '#/components/schemas/IndividualResult'}
+                  answers: {type: array, items: {$ref: '#/components/schemas/IndividualAnswer'}}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+        '404': {description: Tentative finalisée ou annulée introuvable}
+  /reports/export:
+    get:
+      tags: [Reporting]
+      summary: Télécharge une page de résultats individuels en Excel ou PDF
+      description: Admin ou Manager. L’export exclut noms, NNI, énoncés et corrigés. Une page contient au plus 100 tentatives.
+      parameters:
+        - in: query
+          name: format
+          required: true
+          schema: {type: string, enum: [xlsx, pdf]}
+        - in: query
+          name: attemptStatus
+          schema: {type: string, enum: [FINALIZED, CANCELLED]}
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportSession'
+        - $ref: '#/components/parameters/ReportTemplate'
+        - $ref: '#/components/parameters/ReportLevel'
+        - $ref: '#/components/parameters/ReportStatus'
+        - $ref: '#/components/parameters/ReportManager'
+        - $ref: '#/components/parameters/ReportPage'
+      responses:
+        '200':
+          description: Export avec date UTC, rôle et filtres appliqués
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '400': {description: Format ou filtre invalide}
+        '401': {description: Connexion requise}
+        '403': {description: Rôle interdit}
+  /reports/results/{attemptId}/export:
+    get:
+      summary: Admin exporte le détail individuel en PDF
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Document PDF confidentiel, content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {description: Admin uniquement}
+        '404': {description: Résultat introuvable}
+  /sessions/{id}/close:
+    post:
+      summary: Manager clôture une session ouverte sans tentative en cours
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {description: Session clôturée, content: {application/json: {schema: {$ref: '#/components/schemas/ScheduledSession'}}}}
+        '403': {description: Manager uniquement}
+        '409': {description: Mode ou état incompatible, ou examen encore en cours}
+  /admin/notifications:
+    get:
+      summary: Alertes internes réservées à Admin (100 plus récentes)
+      responses:
+        '200':
+          description: Alertes de réactivation et plafond annuel
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: integer}
+                    kind: {type: string, enum: [CANDIDATE_REACTIVATED, CANDIDATE_REACTIVATION_REQUEST, CERTIFICATE_LIMIT]}
+                    message: {type: string}
+                    createdAt: {type: string, description: Date heure UTC}
+                    decision: {type: [string, 'null'], enum: [APPROVED, REJECTED, null]}
+                    readAt: {type: [string, 'null'], description: Date heure UTC}
+        '403': {description: Admin uniquement}
+  /admin/notifications/{id}/read:
+    post:
+      summary: Admin marque une notification comme lue
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {description: Lecture enregistrée}
+        '403': {description: Admin uniquement}
+components:
+  responses:
+    TestCertificateRequest:
+      description: Demande et décision tracées
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/TestCertificateRequest'}
+    TemplateVersion:
+      description: Version du modèle
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/TemplateVersion'}
+    QuestionImportResult:
+      description: Bilan sans contenu pédagogique
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/QuestionImportResult'}
+    ManagedAccount:
+      description: Compte autorisé
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ManagedAccount'}
+  parameters:
+    ReportFrom:
+      name: from
+      in: query
+      description: Date UTC incluse, appliquée à la programmation.
+      schema: {type: string, format: date}
+    ReportTo:
+      name: to
+      in: query
+      description: Date UTC exclue, appliquée à la programmation.
+      schema: {type: string, format: date}
+    ReportSession:
+      name: sessionId
+      in: query
+      schema: {type: string, format: uuid}
+    ReportTemplate:
+      name: templateId
+      in: query
+      schema: {type: string, format: uuid}
+    ReportLevel:
+      name: level
+      in: query
+      schema: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+    ReportStatus:
+      name: status
+      in: query
+      schema: {type: string, enum: [SCHEDULED, RUNNING, COMPLETED, CANCELLED]}
+    ReportManager:
+      name: managerId
+      in: query
+      description: Identifiant du Manager qui a programmé la session.
+      schema: {type: string, format: uuid}
+    ReportPage:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+    TestCertificateNumber:
+      name: number
+      in: path
+      required: true
+      schema: {type: string, pattern: '^(TEST-ARMP-[0-9]{4}-[0-9]{6,10}|ARMP-[0-9]{4}-([0-9]{4}|10000))$'}
+    CertificateRequestId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    TemplateId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    TemplateVersionId:
+      name: versionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    BankId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    CsrfToken:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      schema: {type: string}
+    SessionId:
+      in: path
+      name: sessionId
+      required: true
+      schema: {type: string, format: uuid}
+    AttemptId:
+      in: path
+      name: attemptId
+      required: true
+      schema: {type: string, format: uuid}
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: ARMP_SESSION
+  schemas:
+    AttemptPulse:
+      type: object
+      required: [status, serverNow, expiresAt]
+      properties:
+        status: {type: string, enum: [IN_PROGRESS, CANCELLED, FINALIZED]}
+        serverNow: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    IndividualResult:
+      type: object
+      properties:
+        attemptId: {type: string, format: uuid}
+        sessionId: {type: string, format: uuid}
+        candidateId: {type: string, format: uuid}
+        birthDate: {type: [string, 'null'], format: date}
+        birthPlace: {type: [string, 'null']}
+        nni: {type: [string, 'null']}
+        gender: {type: [string, 'null'], enum: [MALE, FEMALE, OTHER, null]}
+        firstName: {type: string}
+        lastName: {type: string}
+        level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+        language: {type: string, enum: [FR, AR]}
+        status: {type: string, enum: [FINALIZED, CANCELLED]}
+        scorePercent: {type: [number, 'null'], minimum: 0, maximum: 100}
+        decision: {type: [string, 'null'], enum: [ADMITTED, FAILED, null]}
+        finalizedAt: {type: [string, 'null'], format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+    IndividualAnswer:
+      type: object
+      properties:
+        questionVersionId: {type: string, format: uuid}
+        position: {type: integer, minimum: 1}
+        prompt: {type: string}
+        selected:
+          anyOf:
+            - $ref: '#/components/schemas/IndividualChoice'
+            - {type: 'null'}
+        correct: {$ref: '#/components/schemas/IndividualChoice'}
+        options:
+          type: array
+          items: {$ref: '#/components/schemas/IndividualChoice'}
+        selectionCorrect: {type: [boolean, 'null']}
+        savedAt: {type: [string, 'null'], format: date-time}
+    IndividualChoice:
+      type: object
+      required: [code, text]
+      properties:
+        code: {type: string, enum: [A, B, C, D], description: Code de la position affichée au candidat}
+        text: {type: string}
+    ExamReportCounts:
+      type: object
+      properties:
+        sessions: {type: integer, minimum: 0}
+        scheduled: {type: integer, minimum: 0}
+        running: {type: integer, minimum: 0}
+        completed: {type: integer, minimum: 0}
+        cancelled: {type: integer, minimum: 0}
+        registered: {type: integer, minimum: 0}
+        absent: {type: integer, minimum: 0}
+        finalized: {type: integer, minimum: 0}
+        passed: {type: integer, minimum: 0}
+        testCertificates: {type: integer, minimum: 0}
+        testRevoked: {type: integer, minimum: 0}
+        successPercent: {type: [number, 'null'], minimum: 0, maximum: 100}
+        averageDurationSeconds: {type: [number, 'null'], minimum: 0}
+    ExamLevelReport:
+      type: object
+      required: [level, counts]
+      properties:
+        level: {type: [string, 'null'], enum: [BEGINNER, INTERMEDIATE, ADVANCED, null]}
+        counts: {$ref: '#/components/schemas/ExamReportCounts'}
+    ExamSessionReport:
+      type: object
+      required: [sessionId, level, status, scheduledAt, counts, approved]
+      properties:
+        approved: {type: boolean, description: Approbation Admin de la session}
+        sessionId: {type: string, format: uuid}
+        level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+        status: {type: string, enum: [SCHEDULED, RUNNING, COMPLETED, CANCELLED]}
+        scheduledAt: {type: string, format: date-time}
+        counts: {$ref: '#/components/schemas/ExamReportCounts'}
+    QuestionBankReport:
+      type: object
+      properties:
+        categoryId: {type: string, format: uuid}
+        categoryCode: {type: string}
+        level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+        versions: {type: integer, minimum: 0}
+        questions: {type: integer, minimum: 0}
+        approved: {type: integer, minimum: 0}
+        pending: {type: integer, minimum: 0}
+        archived: {type: integer, minimum: 0}
+        selections: {type: integer, minimum: 0}
+    AuditEvent:
+      type: object
+      required: [id, occurredAt, actorId, action, targetType, targetId, detailCode, requestId]
+      properties:
+        actorName: {type: [string, 'null']}
+        id: {type: integer, format: int64}
+        occurredAt: {type: string, format: date-time}
+        actorId: {type: [string, 'null'], format: uuid, description: Null pour une action système}
+        action: {type: string}
+        targetType: {type: string}
+        targetId: {type: string, format: uuid}
+        detailCode: {type: [string, 'null']}
+        requestId: {type: string, format: uuid}
+    TestCertificateRequest:
+      type: object
+      required: [id, number, action, reason, status, requestedBy, requestedAt]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: string}
+        action: {type: string, enum: [REVOKE, REINSTATE]}
+        reason: {type: string}
+        status: {type: string, enum: [PENDING, APPROVED, REJECTED]}
+        requestedBy: {type: string, format: uuid}
+        requestedAt: {type: string, format: date-time}
+        decidedBy: {type: [string, 'null'], format: uuid}
+        decidedAt: {type: [string, 'null'], format: date-time}
+        decisionReason: {type: [string, 'null']}
+    CandidateAttemptView:
+      type: object
+      required: [id, language, expiresAt, serverNow, questions]
+      properties:
+        id: {type: string, format: uuid}
+        language: {type: string, enum: [FR, AR]}
+        serverNow: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, position, prompt, options, selectedCode, serverRevision]
+            properties:
+              id: {type: string, format: uuid}
+              position: {type: integer, minimum: 1}
+              prompt: {type: string}
+              selectedCode: {type: [string, 'null'], enum: [A, B, C, D, null]}
+              serverRevision: {type: integer, minimum: 0}
+              options:
+                type: array
+                minItems: 4
+                maxItems: 4
+                items:
+                  type: object
+                  required: [code, text]
+                  properties:
+                    code: {type: string, enum: [A, B, C, D], description: Code de la position affichée}
+                    text: {type: string}
+    LanguageChoice:
+      type: object
+      required: [language]
+      properties:
+        language: {type: string, enum: [FR, AR]}
+    LateAdmission:
+      type: object
+      required: [candidateId, admitted]
+      properties:
+        candidateId: {type: string, format: uuid}
+        admitted: {type: boolean}
+    SessionTiming:
+      type: object
+      required: [id, status, startedAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, const: RUNNING}
+        startedAt: {type: string, format: date-time}
+        expiresAt: {type: [string, 'null'], format: date-time}
+    OwnAttempt:
+      type: object
+      required: [id, sessionId, language, status, startedAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        sessionId: {type: string, format: uuid}
+        language: {type: string, enum: [FR, AR]}
+        status: {type: string, enum: [IN_PROGRESS, FINALIZED, CANCELLED]}
+        startedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    ScheduledSession:
+      type: object
+      required: [id, templateVersionId, scheduledAt, scheduledEndAt, status, questionCount, candidateCount]
+      properties:
+        title: {type: [string, 'null']}
+        id: {type: string, format: uuid}
+        templateVersionId: {type: string, format: uuid}
+        scheduledAt: {type: string, format: date-time}
+        scheduledEndAt: {type: [string, 'null'], format: date-time}
+        openEnded: {type: boolean}
+        status: {type: string, enum: [SCHEDULED, RUNNING, COMPLETED, CANCELLED]}
+        cancellationReason: {type: [string, 'null']}
+        questionCount: {type: integer}
+        candidateCount: {type: integer}
+        approved: {type: boolean, description: Approbation Admin obtenue}
+    TemplateParameters:
+      type: object
+      required: [title, level]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}
+        level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+        questionCount: {type: integer, minimum: 1, default: 80}
+        durationMinutes: {type: integer, minimum: 1, default: 60}
+        passThreshold: {type: number, minimum: 0, maximum: 100, multipleOf: 0.01, default: 50}
+        categoryIds:
+          type: array
+          uniqueItems: true
+          description: Liste vide ou absente pour toutes les catégories actives
+          items: {type: string, format: uuid}
+    TemplateSummary:
+      type: object
+      required: [templateId, code, id, versionNo, title, status]
+      properties:
+        templateId: {type: string, format: uuid}
+        code: {type: string}
+        id: {type: string, format: uuid}
+        versionNo: {type: integer}
+        title: {type: string}
+        status: {type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED, ACTIVE, SUPERSEDED]}
+    TemplateVersion:
+      allOf:
+        - $ref: '#/components/schemas/TemplateSummary'
+        - $ref: '#/components/schemas/TemplateParameters'
+    QuestionImportResult:
+      type: object
+      required: [id, phase, accepted, ignored, rejected, lines]
+      properties:
+        id: {type: string, format: uuid}
+        phase: {type: string, enum: [PREVIEW, COMMITTED]}
+        accepted: {type: integer, description: Nombre de lignes valides ou créées selon la phase}
+        ignored: {type: integer}
+        rejected: {type: integer}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [line, status]
+            properties:
+              line: {type: integer, minimum: 2}
+              status: {type: string, enum: [VALID, CREATED, IGNORED, REJECTED]}
+              reason: {type: [string, 'null'], description: Code de motif sans recopie du classeur}
+    BankCategoryInput:
+      type: object
+      required: [nameFr, nameAr]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 100}
+        nameFr: {type: string, minLength: 1, maxLength: 200}
+        nameAr: {type: string, minLength: 1, maxLength: 200}
+        descriptionFr: {type: [string, 'null'], maxLength: 2000}
+        descriptionAr: {type: [string, 'null'], maxLength: 2000}
+    BankCategory:
+      allOf:
+        - $ref: '#/components/schemas/BankCategoryInput'
+        - type: object
+          required: [id, archived]
+          properties:
+            id: {type: string, format: uuid}
+            archived: {type: boolean}
+            createdAt: {type: [string, 'null'], description: Date et heure UTC pour les catégories créées depuis V19}
+            questionCount: {type: integer, format: int64, minimum: 0}
+    NewQuestion:
+      type: object
+      required: [content]
+      properties:
+        externalCode: {type: string, minLength: 1, maxLength: 100}
+        content: {$ref: '#/components/schemas/QuestionContent'}
+    QuestionContent:
+      type: object
+      required: [categoryId, level, promptFr, promptAr, options, correctCode]
+      properties:
+        categoryId: {type: string, format: uuid}
+        level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+        promptFr: {type: string, minLength: 1, maxLength: 16000}
+        promptAr: {type: string, minLength: 1, maxLength: 16000}
+        options:
+          type: array
+          minItems: 4
+          maxItems: 4
+          description: Ordre fixe A, B, C, D
+          items:
+            type: object
+            required: [fr, ar]
+            properties:
+              fr: {type: string, minLength: 1, maxLength: 16000}
+              ar: {type: string, minLength: 1, maxLength: 16000}
+        correctCode: {type: string, enum: [A, B, C, D]}
+        regulatoryReference: {type: [string, 'null'], maxLength: 500}
+    QuestionVersionStatus:
+      type: string
+      enum: [DRAFT, PENDING_MANAGER_APPROVAL, APPROVED, REJECTED, ARCHIVED]
+    QuestionVersionSummary:
+      type: object
+      required: [id, questionId, externalCode, versionNo, status]
+      properties:
+        id: {type: string, format: uuid}
+        questionId: {type: string, format: uuid}
+        externalCode: {type: string}
+        versionNo: {type: integer, minimum: 1}
+        status: {$ref: '#/components/schemas/QuestionVersionStatus'}
+        promptFr: {type: string, description: Énoncé français dans la liste}
+        level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+        categoryName: {type: string}
+    QuestionVersion:
+      allOf:
+        - $ref: '#/components/schemas/QuestionVersionSummary'
+        - type: object
+          required: [content]
+          properties:
+            content: {$ref: '#/components/schemas/QuestionContent'}
+    NewPassword:
+      type: string
+      minLength: 12
+      writeOnly: true
+      description: 72 octets UTF-8 maximum
+    AccountDetails:
+      type: object
+      required: [firstName, lastName]
+      properties:
+        firstName: {type: string, minLength: 1, maxLength: 100}
+        lastName: {type: string, minLength: 1, maxLength: 100}
+        phone: {type: [string, 'null'], pattern: '^[2347][0-9]{7}$'}
+        demographics:
+          description: Bloc facultatif. S’il est omis lors d’une modification, les valeurs existantes sont conservées.
+          type: object
+          properties:
+            birthDate: {type: [string, 'null'], format: date, description: Date de naissance non future}
+            birthPlace: {type: [string, 'null'], maxLength: 200}
+            gender: {type: [string, 'null'], enum: [FEMALE, MALE, OTHER, null]}
+    ManagedAccount:
+      allOf:
+        - $ref: '#/components/schemas/AccountDetails'
+        - type: object
+          required: [id, role, username, status]
+          properties:
+            id: {type: string, format: uuid}
+            role: {type: string, enum: [MANAGER, EXPERT, CANDIDATE]}
+            username: {type: string}
+            nni: {type: [string, 'null'], pattern: '^[0-9]{10}$'}
+            status: {type: string, enum: [ACTIVE, LOCKED, DISABLED, DISABLED_AFTER_EXAM]}
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, minLength: 1, maxLength: 100}
+        password: {type: string, minLength: 1, description: 72 octets UTF-8 maximum}
+    AnswerUpdate:
+      type: object
+      required: [selectedCode, clientRevision]
+      properties:
+        selectedCode:
+          anyOf:
+            - {type: string, enum: [A, B, C, D]}
+            - {type: 'null'}
+        clientRevision: {type: integer, minimum: 0, description: Dernière révision connue du serveur}
+    CertificateVerification:
+      type: object
+      additionalProperties: false
+      required: [authentic, holderName, level, issuedDate, status]
+      properties:
+        authentic: {type: boolean}
+        holderName: {type: string}
+        level: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}
+        issuedDate: {type: string, format: date}
+        status: {type: string, enum: [TEST_ISSUED, TEST_REVOKED, TEST_CANCELLED, TEST_REPLACED]}

@@ -1,0 +1,548 @@
+[
+  {
+    "id": "A-01",
+    "domaine": "Evaluation",
+    "decision": "Seuil de réussite par défaut 75 %, modifiable par modèle ; admis si score >= seuil, sans arrondir avant comparaison.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-02",
+    "domaine": "Evaluation",
+    "decision": "80 questions et 60 minutes par défaut, configurables pour chaque modèle.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-03",
+    "domaine": "Habilitations",
+    "decision": "Seul le Manager crée les modèles d’examen ; l’Administrateur les valide et les active.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-04",
+    "domaine": "Comptes",
+    "decision": "Compte candidat désactivé après chaque examen ; accès de consultation du résultat et téléchargement immédiat protégé par A-82.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-05",
+    "domaine": "Bilinguisme",
+    "decision": "Import de questions et de leurs 4 options en français avec traduction strictement équivalente en arabe. Tous les candidats d’une même session ont les mêmes questions quelle que soit leur langue.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-06",
+    "domaine": "Certificats",
+    "decision": "Intégration automatique de la signature numérisée dans le PDF du certificat.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-07",
+    "domaine": "Banque de questions",
+    "decision": "Import de la banque bilingue par Excel.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-08",
+    "domaine": "Comptes",
+    "decision": "Manager autorisé à réactiver le compte déjà utilisé pour une nouvelle tentative.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-09",
+    "domaine": "Résultats",
+    "decision": "Le candidat voit uniquement son score et le statut admis/ajourné ; pas de corrigé détaillé.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-10",
+    "domaine": "Archivage",
+    "decision": "Conservation permanente des résultats et des historiques, sans suppression définitive.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-11",
+    "domaine": "Niveaux",
+    "decision": "Trois niveaux indépendants : Débutant, Intermédiaire, Avancé.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-12",
+    "domaine": "Inscription",
+    "decision": "NNI saisi sans étape supplémentaire de contrôle de la pièce d’identité.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-13",
+    "domaine": "Réseau",
+    "decision": "Examens exclusivement accessibles sur le réseau local ARMP en production.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-14",
+    "domaine": "Sessions",
+    "decision": "Le Manager programme chaque session avec date, heure et liste de candidats.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-15",
+    "domaine": "Continuité",
+    "decision": "Chaque réponse est sauvegardée côté serveur ; après reconnexion, reprise possible tant que le délai n’a pas expiré ; chronomètre non suspendu.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-16",
+    "domaine": "Admissibilité",
+    "decision": "Admissibilité décidée hors application ; le Manager saisit seulement les candidats autorisés.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-17",
+    "domaine": "Documents",
+    "decision": "Identifiants et convocations imprimables seulement, sans envoi d’email.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-18",
+    "domaine": "Identité",
+    "decision": "Téléphone facultatif ; s’il est renseigné, exactement 8 chiffres avec préfixe 2, 3, 4 ou 7. Regex ^[2347][0-9]{7}$.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-19",
+    "domaine": "Certificats",
+    "decision": "QR code vérifiable exclusivement sur le réseau local ARMP.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-20",
+    "domaine": "Questions",
+    "decision": "Versionnement obligatoire des questions ; anciennes versions immuables conservées pour les examens passés.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-21",
+    "domaine": "Equité",
+    "decision": "Mêmes questions par session ; ordre des questions ET des 4 choix aléatoire et propre à chaque candidat ; permutations persistantes.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-22",
+    "domaine": "Tirage",
+    "decision": "Un nouveau tirage commun est effectué pour chaque session, y compris si le modèle est identique.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-23",
+    "domaine": "Démarrage",
+    "decision": "Tous les candidats de la session démarrent simultanément sur action explicite du Manager.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-24",
+    "domaine": "Absences",
+    "decision": "Candidat absent marqué ABSENT ; aucune tentative consommée ; reprogrammation autorisée.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-25",
+    "domaine": "Notation",
+    "decision": "Chaque bonne réponse vaut 1 ; réponse incorrecte ou vide vaut 0 ; aucune pénalité.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-26",
+    "domaine": "Tirage",
+    "decision": "Répartition des questions par catégorie proportionnelle aux questions éligibles disponibles dans la banque.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-27",
+    "domaine": "Tirage",
+    "decision": "Si un quota de catégorie ne peut être atteint, redistribution automatique aux autres catégories sans duplication.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-28",
+    "domaine": "Fin d’examen",
+    "decision": "Le candidat peut terminer avant la fin après confirmation ; correction automatique, même s’il reste des questions vides.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-29",
+    "domaine": "Retards",
+    "decision": "Le Manager autorise ou refuse individuellement l’entrée d’un retardataire.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-30",
+    "domaine": "Incidents",
+    "decision": "Incident collectif : annulation de la session et programmation d’une nouvelle session.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-31",
+    "domaine": "Certificats",
+    "decision": "Certificats sans date d’expiration ; révocation toujours possible selon le workflow approuvé.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-32",
+    "domaine": "Certificats",
+    "decision": "QR code affiche seulement authenticité, nom, niveau, date et statut ; exclure NNI, note, bonnes réponses.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-33",
+    "domaine": "Certificats",
+    "decision": "Le Manager propose une révocation ; l’Administrateur l’approuve et l’exécute, avec justification et traçabilité.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-34",
+    "domaine": "Tirage",
+    "decision": "Si le nombre global de questions éligibles est insuffisant, bloquer la programmation ou le démarrage ; ne pas réduire le total ni dupliquer.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-35",
+    "domaine": "Identité",
+    "decision": "NNI candidat unique ; si NNI existant, réutiliser son compte.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-36",
+    "domaine": "Import",
+    "decision": "Prévisualisation Excel puis import des seules lignes valides ; rapport des lignes rejetées.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-37",
+    "domaine": "Modèles",
+    "decision": "Manager peut modifier un modèle actif, avec nouvelle validation obligatoire par l’Administrateur.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-38",
+    "domaine": "Certificats",
+    "decision": "Numéro de certificat unique généré automatiquement avec année et séquence (ex. ARMP-2026-000001).",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-39",
+    "domaine": "Résultats",
+    "decision": "Seuls Manager et Administrateur voient le détail individuel des réponses ; Expert exclu.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-40",
+    "domaine": "Retards",
+    "decision": "Candidat tardivement admis n’a que le temps restant de la session.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-41",
+    "domaine": "Incidents",
+    "decision": "Session annulée : aucune tentative consommée ; réponses et traces conservées avec statut ANNULÉ ; nouvelle session et nouveau tirage.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-42",
+    "domaine": "Comptes",
+    "decision": "Le Manager peut réactiver le compte après réussite ou échec.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-43",
+    "domaine": "Retards",
+    "decision": "Le Manager peut autoriser un inscrit non connecté au lancement à rejoindre la session comme retardataire.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-44",
+    "domaine": "Modèles",
+    "decision": "Toute modification d’un modèle actif entraîne sa désactivation immédiate jusqu’à revalidation.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-45",
+    "domaine": "Sessions",
+    "decision": "Le Manager peut lancer une session avant ou après l’heure prévue, avec traçabilité.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-46",
+    "domaine": "Authentification",
+    "decision": "L’identifiant de connexion candidat est son NNI à exactement 10 chiffres.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-47",
+    "domaine": "Authentification",
+    "decision": "Mot de passe du candidat défini par le Manager.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-48",
+    "domaine": "Authentification",
+    "decision": "Réinitialisation du mot de passe candidat par le Manager uniquement.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-49",
+    "domaine": "Inscriptions",
+    "decision": "Plusieurs inscriptions futures autorisées seulement si leurs plages horaires ne se chevauchent pas.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-50",
+    "domaine": "Absences",
+    "decision": "Inscrit qui ne démarre jamais : statut ABSENT automatique ; pas de tentative consommée.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-51",
+    "domaine": "Modèles",
+    "decision": "Modification d’un modèle actif annule automatiquement les sessions programmées ; elles doivent être reprogrammées après revalidation.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-52",
+    "domaine": "Certificats",
+    "decision": "Succès : génération automatique immédiate du certificat PDF signé avec signature numérisée.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-53",
+    "domaine": "Certificats",
+    "decision": "Seul le Manager peut rééditer le certificat.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-54",
+    "domaine": "Certificats",
+    "decision": "Le Manager corrige les informations du titulaire et régénère le certificat avec traçabilité.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-55",
+    "domaine": "Certificats",
+    "decision": "Certificat révoqué : rétablissement par Administrateur après demande et justification du Manager.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-56",
+    "domaine": "Certificats",
+    "decision": "Chaque nouvelle réussite produit un nouveau certificat ; certificats précédents restent valables sauf révocation/remplacement de version.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-57",
+    "domaine": "Certificats",
+    "decision": "QR code ET recherche manuelle par numéro sur l’intranet ARMP.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-58",
+    "domaine": "Habilitations",
+    "decision": "Seul le Manager gère les comptes Experts.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-59",
+    "domaine": "Questions",
+    "decision": "Questions créées ou modifiées par Expert soumises à approbation du Manager avant utilisation.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-60",
+    "domaine": "Habilitations",
+    "decision": "Un seul compte Administrateur autorisé.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-61",
+    "domaine": "Authentification",
+    "decision": "Après 5 échecs d’authentification, verrouillage du compte ; déblocage manuel habilité.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-62",
+    "domaine": "Authentification",
+    "decision": "Nouvelle connexion candidat ferme et invalide la précédente ; l’examen et les réponses persistent.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-63",
+    "domaine": "Audit",
+    "decision": "Journal d’audit détaillé et permanent, accessible uniquement à l’Administrateur.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-64",
+    "domaine": "Authentification",
+    "decision": "Manager déverrouille Candidats et Experts ; Administrateur déverrouille Managers.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-65",
+    "domaine": "Authentification",
+    "decision": "Récupération exceptionnelle de l’unique compte Administrateur par prestataire informatique autorisé selon procédure documentée.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-66",
+    "domaine": "Certificats",
+    "decision": "Correction du certificat conserve son numéro ; nouvelle version PDF, ancienne version archivée.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-67",
+    "domaine": "Sauvegardes",
+    "decision": "Sauvegarde automatique quotidienne sur le serveur Ubuntu.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-68",
+    "domaine": "Sauvegardes",
+    "decision": "Sauvegardes conservées exclusivement sur le même serveur Ubuntu ARMP en production.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-69",
+    "domaine": "Sauvegardes",
+    "decision": "Rotation automatique : conserver uniquement les sept dernières sauvegardes quotidiennes ; les données métier ne sont pas supprimées.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-70",
+    "domaine": "UX",
+    "decision": "Reproduire les écrans historiques ARMP au plus près ; améliorer l’ergonomie sans changer radicalement la charte.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-71",
+    "domaine": "UX",
+    "decision": "Interface responsive ordinateurs, tablettes et smartphones sur réseau autorisé.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-72",
+    "domaine": "Bilinguisme",
+    "decision": "Langue de passage choisie avant le lancement puis verrouillée pendant l’examen.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-73",
+    "domaine": "UX",
+    "decision": "Navigation libre suivante/précédente/accès numéro/retour sur questions ignorées.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-74",
+    "domaine": "UX",
+    "decision": "Afficher chronomètre, progression, compteurs répondues/non répondues et palette de navigation.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-75",
+    "domaine": "Reporting",
+    "decision": "Tableaux de bord avec graphiques, filtres, statistiques et export Excel/PDF.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-76",
+    "domaine": "Réseau",
+    "decision": "Production sur LAN ARMP en HTTP non chiffré, décision explicite malgré le risque ; OVHcloud préproduction HTTPS.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-77",
+    "domaine": "Déploiement",
+    "decision": "Orchestration Docker Compose pour Nginx/Angular, Spring Boot et MySQL.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-78",
+    "domaine": "Sauvegardes",
+    "decision": "Sauvegarder MySQL, certificats PDF, signatures, autres documents et configuration nécessaire à la restauration.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-79",
+    "domaine": "Sauvegardes",
+    "decision": "Sauvegardes non chiffrées, accessibles uniquement aux administrateurs systèmes du serveur.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-80",
+    "domaine": "Maintenance",
+    "decision": "Mises à jour hors sessions en cours, sauf intervention de sécurité urgente.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-81",
+    "domaine": "Sauvegardes",
+    "decision": "Test de restauration uniquement en cas d’incident ou de migration.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-82",
+    "domaine": "Résultats",
+    "decision": "Résultat et téléchargement immédiat du certificat disponibles dans une session de consultation limitée après fin d’examen malgré désactivation du compte.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-83",
+    "domaine": "Tirage",
+    "decision": "Sélection commune de questions effectuée et figée dès la programmation de la session.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-84",
+    "domaine": "Modèles",
+    "decision": "Modification d’un modèle actif annule immédiatement aussi les sessions EN COURS ; tentatives concernées annulées, non consommées.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-85",
+    "domaine": "Fin d’examen",
+    "decision": "À l’expiration du temps, soumission et correction automatiques côté serveur.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-86",
+    "domaine": "Inscriptions",
+    "decision": "Si démarrage décalé provoque chevauchement : laisser démarrer la première session et faire reprogrammer par le Manager l’inscription incompatible.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-87",
+    "domaine": "Authentification",
+    "decision": "À chaque réactivation candidat, le Manager doit définir un nouveau mot de passe.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-88",
+    "domaine": "Certificats",
+    "decision": "Version antérieure d’un certificat corrigé marquée REMPLACÉE ; seule la dernière version fait foi.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "A-89",
+    "domaine": "Incidents",
+    "decision": "Le Manager peut annuler une session pour incident collectif avec motif obligatoire, sans supprimer réponses ni traces.",
+    "status": "CONFIRME"
+  },
+  {
+    "id": "C-01",
+    "decision": "OVHcloud Internet HTTPS"
+  },
+  {
+    "id": "C-02",
+    "decision": "Banque questions réelle uniquement, tous intervenants fictifs"
+  },
+  {
+    "id": "C-03",
+    "decision": "Annulation sessions en cours : tentatives non consommées"
+  }
+]

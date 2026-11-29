@@ -1,0 +1,16 @@
+flowchart TB
+  subgraph OVH["Préproduction OVHcloud — Internet HTTPS"]
+    TEST["Testeurs habilités — comptes fictifs"] -->|HTTPS 443| NGINX1["Nginx / Angular"]
+    NGINX1 --> API1["Spring Boot"]
+    API1 --> DB1[("MySQL : questions réelles, utilisateurs fictifs")]
+    API1 --> DOCS1["Certificats TEST / fichiers"]
+  end
+  subgraph ARMP["Production Ubuntu ARMP — LAN HTTP"]
+    LAN["Postes ARMP réseau local"] -->|HTTP LAN| NGINX2["Nginx / Angular"]
+    NGINX2 --> API2["Spring Boot"]
+    API2 --> DB2[("MySQL production")]
+    API2 --> DOCS2["Documents et certificats officiels"]
+    BACKUP["Backup auto quotidien / 7 copies"] --> DB2
+    BACKUP --> DOCS2
+  end
+  OVH -. "Code et banque pédagogique seulement, pas utilisateurs ni certificats fictifs" .-> ARMP

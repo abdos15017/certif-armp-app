@@ -1,0 +1,51 @@
+.field {
+  position: relative;
+  display: block;
+  margin-block-end: .8rem;
+}
+
+.field svg {
+  position: absolute;
+  inset-inline-start: .75rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: #63747d;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.55rem;
+  padding: .55rem .7rem;
+  padding-inline-start: 2.1rem;
+  border: 1px solid #ced9de;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.field input::placeholder { color: #60727d; }
+.field input:focus-visible { outline: 2px solid var(--armp-green-dark); outline-offset: 2px; }
+.submit { margin-top: 3.2rem; box-shadow: 0 2px 5px #172c2430; }
+.account-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem; margin-top: 1.4rem; }
+.secondary, .secondary:hover:not(:disabled) { color: var(--armp-green-dark); background: #fff; border-color: #b3c9bb; }
+h2 { margin: 0; font-size: 1.3rem; }
+.error { margin: 1rem 0 0; padding: .55rem; border-radius: 5px; background: #fff0ec; color: #8c2c1c; }
+.personal-info { display: grid; gap: .65rem; text-align: start; }
+.personal-info div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem 1rem; padding-bottom: .45rem; border-bottom: 1px solid #d5e1d9; }
+.personal-info dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

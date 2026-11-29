@@ -1,0 +1,197 @@
+    <section class="bank-page" aria-labelledby="bank-title" [attr.aria-busy]="pending()">
+      <div class="bank-heading">
+        <h1 id="bank-title">{{ categoryPage ? 'Liste des catégories' : approvalsPage ? 'Questions à approuver' : 'Banque de questions' }}</h1>
+        <div class="buttons">
+          @if (role() === 'EXPERT') {
+            <button type="button" class="armp-button" [disabled]="pending()" (click)="categoryPage ? addCategory() : start()">
+              {{ categoryPage ? 'Ajouter une catégorie' : 'Ajouter' }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (role()) {
+        <label class="search">Rechercher <input type="search" #searchInput (input)="search(searchInput.value)" /></label>
+        @if (canBatch()) {
+          <div class="buttons batch-toolbar">
+            <span>{{ selectedQuestions().length }} question(s) sélectionnée(s)</span>
+            <button type="button" class="armp-button" [disabled]="pending() || !eligibleQuestions().length" (click)="selectAll()">Sélectionner tous les résultats éligibles ({{ eligibleQuestions().length }})</button>
+            <button type="button" class="armp-button" [disabled]="pending() || !selectedQuestions().length" (click)="clearSelection()">Effacer la sélection</button>
+            <button type="button" class="armp-button" [disabled]="pending() || !selectedQuestions().length" (click)="dialog.set('batch')">{{ role() === 'EXPERT' ? 'Soumettre la sélection' : 'Approuver la sélection' }}</button>
+          </div>
+        }
+        <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="categoryPage ? 'Catégories' : 'Questions'">
+          <table class="data-table" [class.categories-table]="categoryPage" [class.questions-table]="!categoryPage">
+            @if (categoryPage) {
+              <thead><tr><th scope="col">Nom</th><th scope="col">Description</th><th scope="col">Bilingue</th>
+                <th scope="col">Nb de questions</th><th scope="col">Date de création</th><th scope="col">État</th></tr></thead>
+              <tbody>
+                @for (row of visibleCategories(); track row.id) {
+                  <tr><th scope="row">{{ row.nameFr }}</th><td>{{ row.descriptionFr || '—' }}</td>
+                    <td class="bilingual">✓ <span class="sr-only">Français et arabe</span></td><td>{{ row.questionCount }}</td>
+                    <td>{{ row.createdAt ? (row.createdAt | date:'dd/MM/yyyy':'UTC') : '—' }}</td>
+                    <td>{{ row.archived ? 'Archivée' : 'Active' }}</td></tr>
+                } @empty { <tr><td colspan="6">{{ pending() ? 'Chargement…' : 'Aucune catégorie trouvée.' }}</td></tr> }
+              </tbody>
+            } @else {
+              <thead><tr>@if (canBatch()) { <th scope="col"><input type="checkbox" aria-label="Sélectionner les questions éligibles de cette page" [checked]="pageSelected()" [indeterminate]="pagePartial()" [disabled]="pending() || !eligiblePage().length" (change)="selectPage()" /></th> }<th scope="col">Question</th><th scope="col">Bilingue</th>
+                <th scope="col">Niveau</th><th scope="col">Catégorie</th><th scope="col">État</th><th scope="col">Actions</th></tr></thead>
+              <tbody>
+                @for (row of visibleQuestions(); track row.id) {
+                  <tr>@if (canBatch()) { <td><input type="checkbox" [attr.aria-label]="'Sélectionner ' + row.promptFr" [checked]="selected().has(row.id)" [disabled]="pending() || !eligible(row.id)" (change)="toggle(row.id)" /></td> }
+                    <th scope="row"><span class="excerpt">{{ row.promptFr }}</span></th><td class="bilingual">✓ <span class="sr-only">Français et arabe</span></td>
+                    <td>{{ levelLabel(row.level) }}</td><td>{{ row.categoryName }}</td><td>{{ statuses[row.status] }}</td>
+                    <td><div class="buttons">
+                      @if(role() === 'MANAGER' && row.status === 'PENDING_MANAGER_APPROVAL') { <button class="armp-button" [disabled]="pending()" (click)="decide(row, 'approve')">Approuver</button> }
+                      <button type="button" class="icon" [disabled]="pending()" (click)="open(row.id)"
+                        [attr.aria-label]="'Aperçu de ' + row.promptFr" title="Aperçu">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                      </button>
+                      @if (role() === 'EXPERT' && row.status !== 'PENDING_MANAGER_APPROVAL' && row.status !== 'ARCHIVED') {
+                        <button type="button" class="icon" [disabled]="pending()" (click)="open(row.id, true)"
+                          [attr.aria-label]="'Réviser ' + row.promptFr" title="Réviser">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4"/></svg>
+                        </button>
+                      }
+                    </div></td></tr>
+                } @empty { <tr><td [attr.colspan]="canBatch() ? 7 : 6">{{ pending() ? 'Chargement…' : 'Aucune question trouvée.' }}</td></tr> }
+              </tbody>
+            }
+          </table>
+        </div>
+        <div class="pages bank-pagination" aria-label="Pagination">
+          <label>Par page <select #size [value]="pageSize()" (change)="resize(size.value)">
+            <option value="5">5</option><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option>
+          </select></label>
+          <button type="button" class="icon" aria-label="Page précédente" [disabled]="page() === 0" (click)="page.set(page() - 1)">‹</button>
+          <span>Page {{ page() + 1 }} / {{ pageCount() }} · {{ count() }} résultat(s)</span>
+          <button type="button" class="icon" aria-label="Page suivante" [disabled]="(page() + 1) * pageSize() >= count()" (click)="page.set(page() + 1)">›</button>
+        </div>
+      } @else if (!pending() && !error()) {
+        <p>Cette page est réservée aux comptes habilités.</p>
+      }
+      @if (batchErrors().length) { <details open><summary>Questions non traitées</summary><ul>@for (message of batchErrors(); track $index) { <li>{{ message }}</li> }</ul></details> }
+      @if (notice()) { <p class="message" role="status">{{ notice() }}</p> }
+      @if (error() && !dialog()) { <p class="error" role="alert">{{ error() }}</p> }
+    </section>
+
+
+@if (dialog(); as mode) {
+  <dialog appManagementDialog aria-labelledby="bank-dialog-title" class="bank-dialog"
+    (cancel)="$event.preventDefault(); !pending() && dialog.set(null)">
+    @switch (mode) {
+      @case ('batch') {
+        <h2 id="bank-dialog-title">{{ role() === 'EXPERT' ? 'Soumettre les questions sélectionnées' : 'Approuver les questions sélectionnées' }}</h2>
+        <p>Confirmer le traitement des {{ selectedQuestions().length }} question(s) sélectionnée(s), y compris sur les autres pages.</p>
+        <div class="paired-actions">
+          <button type="button" class="armp-button" [disabled]="pending()" (click)="batch()">Confirmer</button>
+          <button type="button" class="armp-button red" [disabled]="pending()" (click)="dialog.set(null)">Annuler</button>
+        </div>
+      }
+      @case ('choose') {
+        <h2 id="bank-dialog-title">Créer une question</h2>
+        <fieldset class="levels">
+          <legend>Choisir un niveau</legend>
+          @for (item of levels; track item.id) {
+            <label><input type="radio" name="level" [value]="item.id" [(ngModel)]="level" />{{ item.label }}</label>
+          }
+        </fieldset>
+        <div class="buttons">
+          <button type="button" class="armp-button" [disabled]="!level" (click)="choose('question')">Ajouter une question</button>
+          <button type="button" class="armp-button yellow" [disabled]="!level" (click)="choose('import')">Ajouter plusieurs questions</button>
+        </div>
+      }
+      @case ('category') {
+        <h2 id="bank-dialog-title">Créer une catégorie</h2>
+        <form (ngSubmit)="saveCategory()">
+          <fieldset [disabled]="pending()">
+            
+            <label>Nom français * <input name="nameFr" [(ngModel)]="category.nameFr" maxlength="200" required /></label>
+            <label>Nom arabe * <input lang="ar" dir="rtl" name="nameAr" [(ngModel)]="category.nameAr" maxlength="200" required /></label>
+            <label>Description française <textarea name="descriptionFr" [(ngModel)]="category.descriptionFr" maxlength="2000"></textarea></label>
+            <label>Description arabe <textarea lang="ar" dir="rtl" name="descriptionAr" [(ngModel)]="category.descriptionAr" maxlength="2000"></textarea></label>
+            <div class="actions paired-actions">
+              <button class="armp-button" type="submit">Enregistrer</button>
+              <button type="button" class="armp-button red" (click)="dialog.set(null)">Annuler</button>
+            </div>
+          </fieldset>
+        </form>
+      }
+      @case ('question') {
+        <h2 id="bank-dialog-title">{{ revising() ? 'Créer une révision' : 'Créer une question' }}</h2>
+        <form (ngSubmit)="saveQuestion()">
+          <fieldset [disabled]="pending()">
+            
+            <p>Niveau · {{ levelLabel(content.level) }}</p>
+            <label class="actions">Catégorie * <select name="category" [(ngModel)]="content.categoryId" required>
+              <option value="">Choisir une catégorie</option>
+              @for (row of categories(); track row.id) {
+                @if (!row.archived) { <option [value]="row.id">{{ row.nameFr }} · {{ row.nameAr }}</option> }
+              }
+            </select></label>
+            <label>Question en français * <textarea name="promptFr" [(ngModel)]="content.promptFr" maxlength="16000" required></textarea></label>
+            <label>Question en arabe * <textarea lang="ar" dir="rtl" name="promptAr" [(ngModel)]="content.promptAr" maxlength="16000" required></textarea></label>
+            @for (option of content.options; track $index; let i = $index) {
+              <label>Option {{ letters[i] }} · Français * <input [name]="'fr' + i" [(ngModel)]="option.fr" maxlength="16000" required /></label>
+              <label>Option {{ letters[i] }} · Arabe * <input lang="ar" dir="rtl" [name]="'ar' + i" [(ngModel)]="option.ar" maxlength="16000" required /></label>
+            }
+            <label>Bonne réponse * <select name="correct" [(ngModel)]="content.correctCode" required>
+              <option value="">Choisir une option</option>
+              @for (letter of letters; track letter) { <option [value]="letter">{{ letter }}</option> }
+            </select></label>
+            <label>Référence réglementaire <input name="reference" [(ngModel)]="content.regulatoryReference" maxlength="500" /></label>
+            <div class="actions paired-actions">
+              <button class="armp-button" type="submit">Enregistrer</button>
+              <button type="button" class="armp-button red" (click)="dialog.set(null)">Annuler</button>
+            </div>
+          </fieldset>
+        </form>
+      }
+      @case ('import') {
+        <h2 id="bank-dialog-title">Ajouter plusieurs questions</h2>
+        <p>Niveau sélectionné · {{ levelLabel(level) }}. Ce niveau sera appliqué à toutes les questions du fichier. La colonne « level » des anciens fichiers est ignorée.</p>
+        <p><a href="/api/v1/question-imports/template">Télécharger le modèle Excel</a></p>
+        <label>Classeur XLSX <input type="file" accept=".xlsx" #fileInput [disabled]="pending()" (change)="selectFile(fileInput.files)" /></label>
+        <div class="buttons">
+          <button type="button" class="armp-button" [disabled]="!file() || pending() || report()?.phase === 'COMMITTED'" (click)="upload(false)">Prévisualiser</button>
+          @if (report(); as result) {
+            @if (result.phase === 'PREVIEW') {
+              <button type="button" class="armp-button" [disabled]="pending()" (click)="upload(true)">Confirmer l’import</button>
+            }
+          }
+        </div>
+        @if (report(); as result) {
+          <p role="status">{{ result.phase === 'COMMITTED' ? 'Import confirmé.' : 'Prévisualisation.' }}
+            {{ result.accepted }} {{ result.phase === 'COMMITTED' ? 'créée(s)' : 'valide(s)' }} · {{ result.ignored }} ignorée(s) · {{ result.rejected }} rejetée(s).</p>
+          <details><summary>Détail des lignes</summary><ul>
+            @for (line of result.lines; track line.line) { <li>Ligne {{ line.line }} · {{ line.status }} {{ line.reason || '' }}</li> }
+          </ul></details>
+        }
+      }
+      @case ('detail') {
+        <h2 id="bank-dialog-title">Aperçu de la question</h2>
+        @if (current(); as version) {
+          <p>Version {{ version.versionNo }} · {{ statuses[version.status] }}</p>
+          <div class="parallel">
+            <div><p>{{ version.content.promptFr }}</p><ol type="A">@for (option of version.content.options; track $index) { <li>{{ option.fr }}</li> }</ol></div>
+            <div lang="ar" dir="rtl"><p>{{ version.content.promptAr }}</p><ol type="A">@for (option of version.content.options; track $index) { <li>{{ option.ar }}</li> }</ol></div>
+          </div>
+          <p>Bonne réponse · {{ version.content.correctCode }}</p>
+          <div class="buttons">
+            @if (role() === 'EXPERT' && version.status === 'DRAFT') {
+              <button type="button" class="armp-button" [disabled]="pending()" (click)="decide(version, 'submit')">Soumettre au Manager</button>
+            }
+            @if (role() === 'MANAGER' && version.status === 'PENDING_MANAGER_APPROVAL') {
+
+              <button type="button" class="armp-button red" [disabled]="pending()" (click)="decide(version, 'reject')">Rejeter</button>
+            }
+          </div>
+        }
+      }
+    }
+    @if (pending()) { <p role="status">Opération en cours…</p> }
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (mode !== 'category' && mode !== 'question' && mode !== 'batch') {
+      <div class="buttons"><button type="button" class="armp-button red" [disabled]="pending()" (click)="dialog.set(null)">Fermer</button></div>
+    }
+  </dialog>
+}

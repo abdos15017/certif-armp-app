@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info:
+  title: ARMP Certification API — P0
+  version: 0.0.1
+servers:
+  - url: /api/v1
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: État technique de l’API et de sa connexion MySQL
+      responses:
+        '200':
+          description: Service opérationnel
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: UP
+        '503':
+          description: Service indisponible
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    enum: [DOWN, OUT_OF_SERVICE]

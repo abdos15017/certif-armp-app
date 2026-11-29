@@ -1,0 +1,44 @@
+section { margin: clamp(1rem, 3vw, 2rem); max-width: 52rem; padding: clamp(1rem, 3vw, 1.5rem); align-self: start; border: 1px solid #d5e1d9; border-radius: 6px; background: #fff; }
+h1 { margin: 0 0 1rem; font-size: clamp(1.5rem, 4vw, 2rem); }
+h2 { margin: 0 0 .65rem; font-size: 1.15rem; }
+.list-heading, .pages { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
+.list-heading { justify-content: space-between; }
+.table-scroll { overflow-x: auto; margin-top: .65rem; }
+table { width: 100%; min-width: 440px; border-collapse: collapse; text-align: start; }
+th, td { padding: .55rem; border-bottom: 1px solid #d5e1d9; overflow-wrap: anywhere; }
+thead { background: #edf3ee; }
+.account-detail { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #d5e1d9; }
+.account-detail legend { margin-block: .7rem; font-weight: 600; }
+.account-detail .actions:not(label, .paired-actions) { display: flex; flex-wrap: wrap; gap: .55rem; }
+.account-detail label.actions { grid-column: 1 / -1; }
+.account-detail p { overflow-wrap: anywhere; }
+.buttons { display: flex; flex-wrap: wrap; gap: .55rem; }
+.check { display: flex; align-items: center; gap: .5rem; }
+.check input { width: auto; min-height: 0; }
+dialog {
+  box-sizing: border-box;
+  width: min(44rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.6rem);
+  border: 1px solid #d5e1d9;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--armp-ink);
+}
+dialog::backdrop { background: #12271f90; }
+dialog .buttons { margin-top: .75rem; }
+fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; border: 0; }
+label { display: grid; gap: .35rem; min-width: 0; font-weight: 600; }
+input, select { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding: .45rem .6rem; border: 1px solid #a9c1b4; border-radius: 5px; background: #fff; color: inherit; font: inherit; }
+input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #876300; outline-offset: 2px; }
+.actions { grid-column: 1 / -1; }
+.message, .error { margin-block: 1rem 0; padding: .6rem; border-radius: 5px; }
+.message { background: #e8f4ea; color: #164a2a; }
+.error { background: #fff0ec; color: #8c2c1c; }
+@media (max-width: 700px) {
+  fieldset { grid-template-columns: minmax(0, 1fr); }
+}
+
+.detail-table { min-width: 0; table-layout: fixed; margin-block: 1rem; }
+.detail-table th { width: 42%; background: #edf3ee; vertical-align: top; }
+.detail-table td { vertical-align: top; }

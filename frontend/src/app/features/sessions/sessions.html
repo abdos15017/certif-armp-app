@@ -1,0 +1,139 @@
+    <section aria-labelledby="title" [attr.aria-busy]="checking() || pending()">
+      <h1 id="title">Sessions d’examen</h1>
+      @if (checking()) {
+        <p role="status">Vérification de la session…</p>
+      } @else if (role()) {
+        <div class="list-heading">
+          <h2>Sessions programmées et historiques</h2>
+          <div class="buttons">
+            <button type="button" class="armp-button" [disabled]="pending()" (click)="load(page())">Actualiser</button>
+            @if (role() === 'MANAGER') {
+              <button type="button" class="armp-button" [disabled]="pending()" (click)="prepare()">Programmer une session</button>
+            }
+          </div>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Liste des sessions">
+          <table class="data-table sessions-table">
+            <thead><tr><th scope="col">Session</th><th scope="col">Programmée (UTC)</th><th scope="col">État</th>
+              <th scope="col">Inscrits</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              @for (row of rows(); track row.sessionId) {
+                <tr><th scope="row">{{ row.title }}</th><td>{{ row.scheduledAt | date:'dd/MM/yyyy HH:mm':'UTC' }}</td>
+                  <td>{{ statusLabels[row.status] }}</td><td>{{ row.counts.registered }}</td>
+                  <td><div class="buttons"><button type="button" class="armp-button" [disabled]="pending()" (click)="open(row.sessionId)"
+                    [attr.aria-label]="'Ouvrir la session ' + row.title">Ouvrir</button></div></td></tr>
+              } @empty { <tr><td colspan="5">{{ pending() ? 'Chargement…' : 'Aucune session sur cette page.' }}</td></tr> }
+            </tbody>
+          </table>
+        </div>
+        <div class="pages" aria-label="Pagination des sessions">
+          <button type="button" class="armp-button" [disabled]="pending() || page() === 0" (click)="load(page() - 1)">Précédente</button>
+          <span>Page {{ page() + 1 }}</span>
+          <button type="button" class="armp-button" [disabled]="pending() || rows().length < 100" (click)="load(page() + 1)">Suivante</button>
+        </div>
+        @if (editor()) {
+          <dialog appManagementDialog aria-labelledby="session-editor-title"
+            (cancel)="$event.preventDefault(); !pending() && editor.set(false)">
+          <form [formGroup]="form" (ngSubmit)="schedule()">
+            <h2 id="session-editor-title">Programmer une session</h2>
+            
+            <fieldset [disabled]="pending()">
+              <label>Modèle actif
+                <select formControlName="templateId" required>
+                  <option value="">Choisir un modèle</option>
+                  @for (model of models(); track model.templateId) {
+                    <option [value]="model.templateId">{{ model.title }}</option>
+                  }
+                </select>
+              </label>
+              <label class="actions check"><input type="checkbox" formControlName="openEnded" /> Session ouverte sans date de fin</label><p class="actions">Session ouverte : chaque candidat dispose de la durée du modèle à son démarrage. Décochez pour un chronomètre commun.</p>
+              <label>Date et heure du poste <input type="datetime-local" formControlName="scheduledAt" required /></label>
+              <label class="actions">Candidats actifs (sélection multiple)
+                <select multiple size="6" formControlName="candidateIds" required>
+                  @for (candidate of candidates(); track candidate.id) {
+                    <option [value]="candidate.id">{{ candidate.firstName }} {{ candidate.lastName }} · {{ candidate.username }}</option>
+                  }
+                </select>
+              </label>
+              @if (!models().length || !candidates().length) {
+                <p class="actions">Un modèle actif et au moins un candidat actif sont nécessaires.</p>
+              }
+              <div class="actions paired-actions">
+                <button type="submit" class="armp-button" [disabled]="!models().length || !candidates().length">Programmer</button>
+                <button type="button" class="armp-button" (click)="editor.set(false)">Fermer</button>
+              </div>
+            </fieldset>
+            @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+          </form>
+          </dialog>
+        }
+        @if (current(); as session) {
+          <dialog appManagementDialog aria-labelledby="session-detail-title"
+            (cancel)="$event.preventDefault(); !pending() && resetDetail()">
+            <h2 id="session-detail-title">Détails de la session d’examen</h2>
+            <table class="detail-table" aria-label="Détails de la session">
+              <tbody>
+                <tr><th scope="row">Session</th><td>{{ session.title }}</td></tr>
+                <tr><th scope="row">État</th><td>{{ statusLabels[session.status] }}</td></tr>
+                <tr><th scope="row">Approbation</th><td>{{ session.approved ? 'Approuvée par l’Admin' : 'Non approuvée' }}</td></tr>
+                <tr><th scope="row">Inscrits</th><td>{{ session.candidateCount }}</td></tr>
+                <tr><th scope="row">Nombre de questions</th><td>{{ session.questionCount }}</td></tr>
+                <tr><th scope="row">Début prévu (UTC)</th><td>{{ session.scheduledAt | date:'dd/MM/yyyy HH:mm':'UTC' }}</td></tr>
+                <tr><th scope="row">Fin prévue (UTC)</th><td>{{ session.openEnded ? 'Sans date de fin' : (session.scheduledEndAt | date:'dd/MM/yyyy HH:mm':'UTC') }}</td></tr>
+                @if (timing(); as clock) {
+                  <tr><th scope="row">Démarrage (UTC)</th><td>{{ clock.startedAt | date:'dd/MM/yyyy HH:mm:ss':'UTC' }}</td></tr>
+                  <tr><th scope="row">Échéance (UTC)</th><td>{{ clock.expiresAt | date:'dd/MM/yyyy HH:mm:ss':'UTC' }}</td></tr>
+                }
+                @if (session.cancellationReason) {
+                  <tr><th scope="row">Motif d’annulation</th><td>{{ session.cancellationReason }}</td></tr>
+                }
+              </tbody>
+            </table>
+            <div class="buttons paired-actions">
+              @if (role() === 'ADMIN' && session.status === 'SCHEDULED' && !session.approved) {
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="approve(session.id)">Approuver</button>
+              }
+              <button type="button" class="armp-button" [disabled]="pending()" (click)="resetDetail()">Fermer</button>
+            </div>
+            @if (session.status === 'SCHEDULED' || session.status === 'RUNNING') {
+              <div class="buttons">
+                @if (role() === 'MANAGER' && session.status === 'SCHEDULED') {
+                  <button type="button" class="armp-button" [disabled]="pending() || !session.approved" (click)="begin('start')">Démarrer</button>
+                }
+                @if (role() === 'MANAGER' && session.openEnded && session.status === 'RUNNING') {<button type="button" class="armp-button" [disabled]="pending()" (click)="begin('close')">Clôturer la session</button>}
+                @if(role()==='MANAGER'){
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="begin('cancel')">Annuler la session</button>
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="prepareCandidates()">Ajouter des candidats</button>
+                }
+              </div>
+              @if (confirmation(); as action) {
+                <div class="account-detail" role="group" aria-labelledby="session-action-title">
+                <h2 id="session-action-title">{{ action === 'start' ? 'Démarrer la session' : action === 'close' ? 'Clôturer la session' : 'Annuler la session' }}</h2>
+                <p>{{ action === 'start' ? (session.openEnded ? 'Ouvrir la session aux démarrages individuels ?' : 'Confirmer le démarrage du chronomètre commun ?')
+                  : action === 'close' ? 'Clôturer cette session ? Aucun examen ne doit être en cours. Les candidats qui ne l’ont pas commencée seront absents.' : 'Confirmer l’annulation de cette session ? Les tentatives annulées ne sont pas consommées.' }}</p>
+                @if (action === 'cancel') {
+                  <label>Motif d’annulation <input [formControl]="reason" maxlength="500" /></label>
+                }
+                <div class="buttons paired-actions">
+                  <button type="button" class="armp-button" [disabled]="pending()" (click)="confirm(session, action)">Confirmer</button>
+                  <button type="button" class="armp-button" [disabled]="pending()" (click)="confirmation.set(null)">Fermer</button>
+                </div>
+                </div>
+              }
+            }
+            @if(adding()){
+              <form (submit)="$event.preventDefault(); enroll()"><h3>Ajouter des candidats actifs</h3>
+              <label>Candidats<select multiple size="6" [formControl]="additions">@for(c of candidates();track c.id){<option [value]="c.id">{{c.firstName}} {{c.lastName}} · {{c.username}}</option>}</select></label>
+              <div class="paired-actions"><button type="submit" class="armp-button" [disabled]="pending()||!additions.value.length">Enregistrer</button><button type="button" class="armp-button" (click)="adding.set(false)">Annuler</button></div></form>
+            }
+            @if (message()) { <p role="status" class="message">{{ message() }}</p> }
+            @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+          </dialog>
+        }
+      } @else if (!error()) {
+        <p>Connectez-vous en Admin ou Manager pour accéder aux sessions.</p>
+      }
+      @if (message()) { <p role="status" class="message">{{ message() }}</p> }
+      @if (error() && !editor() && !confirmation()) { <p role="alert" class="error">{{ error() }}</p> }
+    </section>
+

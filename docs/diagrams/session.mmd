@@ -1,0 +1,8 @@
+stateDiagram-v2
+ [*] --> SCHEDULED: Manager programme + tirage commun figé
+ SCHEDULED --> RUNNING: Manager lance (heure réelle)
+ SCHEDULED --> CANCELLED: Incident / modification modèle
+ RUNNING --> COMPLETED: Échéance, toutes tentatives traitées
+ RUNNING --> CANCELLED: Incident / modification modèle
+ CANCELLED --> [*]: Traces conservées, tentatives non consommées
+ COMPLETED --> [*]

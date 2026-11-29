@@ -1,0 +1,244 @@
+<section class="report-content" aria-labelledby="report-title">
+  <h1 id="report-title">{{ heading }}</h1>
+        @if (auditOpen) {
+          <app-audit-panel />
+        } @else {
+          <section class="panel filters" aria-labelledby="filter-title">
+            <div class="section-heading">
+              <div>
+                @if (view() === 'workflow') {
+                  <h2 id="filter-title">Période d’activité</h2>
+                  <p>Les dates UTC filtrent l’activité. Les files d’approbation reflètent l’état courant.</p>
+                } @else {
+                  <h2 id="filter-title">Filtres</h2>
+                  <p>{{ view() === 'bank' ? 'Affinez la banque par catégorie ou niveau.' : 'La période porte sur la date programmée, en UTC.' }}</p>
+                }
+              </div>
+              @if (pending()) { <span role="status" class="loading">Chargement…</span> }
+            </div>
+            @if (view() === 'workflow') {
+              <form [formGroup]="activityFilters" (ngSubmit)="apply()">
+                <label>Du (inclus) <input type="date" formControlName="from" /></label>
+                <label>Au (exclu) <input type="date" formControlName="to" /></label>
+                <button class="primary" type="submit" [disabled]="pending()">Appliquer</button>
+              </form>
+            } @else if (view() === 'bank') {
+              <form [formGroup]="bankFilters" (ngSubmit)="apply()">
+                <label>Niveau
+                  <select formControlName="level">
+                    <option value="">Tous les niveaux</option>
+                    @for (level of levels; track level) { <option [value]="level">{{ label(level) }}</option> }
+                  </select>
+                </label>
+                <button class="primary" type="submit" [disabled]="pending()">Appliquer</button>
+              </form>
+            } @else {
+              <form [formGroup]="filters" (ngSubmit)="apply()">
+                <label>Du (inclus) <input type="date" formControlName="from" /></label>
+                <label>Au (exclu) <input type="date" formControlName="to" /></label>
+                <label>Niveau
+                  <select formControlName="level">
+                    <option value="">Tous les niveaux</option>
+                    @for (level of levels; track level) { <option [value]="level">{{ label(level) }}</option> }
+                  </select>
+                </label>
+                <label>État de session
+                  <select formControlName="status">
+                    <option value="">Tous les états</option>
+                    @for (status of statuses; track status) { <option [value]="status">{{ label(status) }}</option> }
+                  </select>
+                </label>
+                @if (view() === 'results') {
+                  <label>État de tentative
+                    <select formControlName="attemptStatus">
+                      <option value="">Tous les états</option>
+                      <option value="FINALIZED">Finalisée</option>
+                      <option value="CANCELLED">Annulée</option>
+                    </select>
+                  </label>
+                }
+                <button class="primary" type="submit" [disabled]="pending() || detailPending()">Appliquer</button>
+              </form>
+            }
+            @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+          </section>
+
+          @if (report(); as data) {
+            @switch (data.view) {
+              @case ('exams') {
+                @if (total(); as stats) {
+                  <section class="metrics" aria-label="Indicateurs globaux">
+                    <article><span>Sessions</span><strong>{{ stats.sessions }}</strong><small>{{ stats.running }} en cours · {{ stats.cancelled }} annulées</small></article>
+                    <article><span>Inscriptions</span><strong>{{ stats.registered }}</strong><small>{{ stats.absent }} absences</small></article>
+                    <article><span>Tentatives finalisées</span><strong>{{ stats.finalized }}</strong><small>{{ stats.passed }} admis</small></article>
+                    <article><span>Taux de réussite</span>
+                      <strong>{{ stats.successPercent === null ? '—' : (stats.successPercent | number:'1.0-2':'fr') + ' %' }}</strong>
+                      <small>Hors tentatives annulées</small>
+                    </article>
+                  </section>
+                }
+                <section class="panel">
+                  <h2>Réussite par niveau</h2>
+                  @if (chart().length) {
+                    <p class="chart-legend"><span>Réussite</span><span>Échec</span></p>
+                    <div class="chart">
+                      @for (item of chart(); track item.level) {
+                        @let success = item.counts.successPercent;
+                        <div class="chart-group">
+                          <div class="chart-plot" aria-hidden="true">
+                            <div class="bar" [style.height.%]="success ?? 0"></div>
+                            <div class="bar failure" [style.height.%]="success === null ? 0 : 100 - success"></div>
+                          </div>
+                          <span>{{ label(item.level) }}</span>
+                          <strong>{{ success === null ? '—' : (success | number:'1.0-2':'fr') + ' % de réussite' }}</strong>
+                        </div>
+                      }
+                    </div>
+                  } @else { <p>Aucune donnée pour ces filtres.</p> }
+                </section>
+                <section class="panel">
+                  <h2>Suivi par session</h2>
+                  <div class="table-scroll" tabindex="0" role="region" aria-label="Tableau des sessions">
+                    <table class="data-table report-sessions-table">
+                      <thead><tr><th scope="col">Session</th><th scope="col">Programmée (UTC)</th><th scope="col">Niveau</th>
+                        <th scope="col">État</th><th scope="col">Inscriptions</th><th scope="col">Finalisées</th><th scope="col">Admis</th></tr></thead>
+                      <tbody>
+                        @for (row of data.rows; track row.sessionId) {
+                          <tr><td class="identifier">{{ row.title }}</td><td>{{ row.scheduledAt | date:'dd/MM/yyyy HH:mm':'UTC' }}</td>
+                            <td>{{ label(row.level) }}</td><td>{{ label(row.status) }}</td><td>{{ row.counts.registered }}</td>
+                            <td>{{ row.counts.finalized }}</td><td>{{ row.counts.passed }}</td></tr>
+                        } @empty { <tr><td colspan="7">Aucune session sur cette page.</td></tr> }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              }
+              @case ('results') {
+                <section class="panel">
+                  <div class="section-heading">
+                    <div><h2>Résultats individuels</h2><p>Les exports portent sur la page affichée.</p></div>
+                    <div class="downloads">
+                      <a [href]="exportUrl('xlsx')">Exporter en Excel</a>
+                      <a [href]="exportUrl('pdf')">Exporter en PDF</a>
+                    </div>
+                  </div>
+                  <div class="table-scroll" tabindex="0" role="region" aria-label="Tableau des résultats">
+                    <table class="data-table results-table">
+                      <thead><tr><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Date de naissance</th><th scope="col">Lieu de naissance</th><th scope="col">NNI</th><th scope="col">Genre</th><th scope="col">Score</th><th scope="col">Décision</th><th scope="col">Actions</th></tr></thead>
+                      <tbody>
+                        @for (row of data.rows; track row.attemptId) {
+                          <tr><td>{{ row.lastName }}</td><td>{{ row.firstName }}</td><td>{{ (row.birthDate | date:'dd/MM/yyyy':'UTC') || '—' }}</td><td>{{ row.birthPlace || '—' }}</td><td>{{ row.nni || '—' }}</td><td>{{ label(row.gender || null) }}</td>
+                            <td>{{ row.scorePercent === null ? '—' : (row.scorePercent | number:'1.0-2':'fr') + ' %' }}</td><td>{{ label(row.decision) }}</td>
+                            <td><div class="downloads"><button type="button" [disabled]="detailPending() || pending()" [attr.aria-label]="'Voir les réponses de ' + row.firstName + ' ' + row.lastName" (click)="showDetail(row.attemptId)">Voir</button>
+                              @if(role === 'ADMIN') {<a [href]="'/api/v1/reports/results/'+row.attemptId+'/export'" [attr.aria-label]="'Exporter le résultat PDF de '+row.firstName+' '+row.lastName" title="Télécharger le détail en PDF">Exporter</a>}
+                            </div></td></tr>
+                        } @empty { <tr><td colspan="9">Aucun résultat sur cette page.</td></tr> }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+                @if (detailPending()) { <p class="notice" role="status">Chargement des réponses…</p> }
+                @if (detailError()) { <p class="notice error" role="alert">{{ detailError() }}</p> }
+                @if (detail(); as current) {
+                  <section class="panel individual-result" aria-labelledby="detail-title">
+                    <div class="section-heading">
+                      <h2 id="detail-title"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="13" r="9"/><path d="M5 46c0-24 38-24 38 0"/></svg>{{ current.result.firstName }} {{ current.result.lastName }}</h2>
+                      <button type="button" (click)="detail.set(null)">Fermer le détail</button>
+                    </div>
+                    <dl class="result-metrics">
+                      <div><dt>Durée</dt><dd>{{current.durationMinutes}} min</dd></div>
+                      <div><dt>Durée de passage</dt><dd>{{minutes(current.elapsedSeconds)}} min</dd></div>
+                      <div><dt>Date</dt><dd>{{(current.result.finalizedAt || current.result.cancelledAt) | date:'dd/MM/yyyy':'UTC'}}</dd></div>
+                      <div><dt>Nb de questions</dt><dd>{{answeredCount(current)}} / {{current.answers.length}}</dd></div>
+                      <div><dt>Score</dt><dd><progress max="100" [value]="current.result.scorePercent || 0"></progress> {{current.result.scorePercent === null ? '—' : current.result.scorePercent + '%'}}</dd></div>
+                    </dl>
+                    <label class="answer-filter">Filtrer les questions <input type="search" #answerFilter (input)="answerSearch.set(answerFilter.value)" /></label>
+                    <h3>Liste des questions</h3><p class="answer-key">Contour noir · réponse choisie. Contour vert · bonne réponse.</p>
+                    <ol class="answers result-answers">
+                      @for (answer of current.answers; track answer.questionVersionId) {
+                        @if(answer.prompt.toLocaleLowerCase().includes(answerSearch().toLocaleLowerCase())) {
+                          <li [value]="answer.position" [attr.dir]="current.result.language === 'AR' ? 'rtl' : 'ltr'">
+                            <p>{{answer.prompt}}</p><div class="answer-options">
+                              @for(option of answer.options;track option.code){<div [class.chosen-option]="answer.selected?.code === option.code" [class.correct-option]="answer.correct.code === option.code">{{option.text}} @if(answer.selected?.code === option.code){<small>Choisie</small>} @if(answer.correct.code === option.code){<small>Correcte</small>}</div>}
+                            </div>@if(!answer.selected){<p>Aucune réponse enregistrée</p>}
+                          </li>
+                        }
+                      } @empty { <li>Aucune réponse à afficher.</li> }
+                    </ol>
+                  </section>
+                }
+              }
+              @case ('bank') {
+                <section class="panel">
+                  <h2>Banque de questions</h2>
+                  <p>Nombre de versions et de sélections par catégorie et niveau.</p>
+                  <div class="table-scroll" tabindex="0" role="region" aria-label="Agrégats de la banque">
+                    <table class="data-table bank-stats-table">
+                      <thead><tr><th scope="col">Catégorie</th><th scope="col">Niveau</th><th scope="col">Questions</th><th scope="col">Versions</th>
+                        <th scope="col">Approuvées</th><th scope="col">En attente</th><th scope="col">Archivées</th><th scope="col">Sélections</th></tr></thead>
+                      <tbody>
+                        @for (row of data.rows; track row.categoryId + row.level) {
+                          <tr><td>{{ row.categoryName }}</td><td>{{ label(row.level) }}</td><td>{{ row.questions }}</td>
+                            <td>{{ row.versions }}</td><td>{{ row.approved }}</td><td>{{ row.pending }}</td>
+                            <td>{{ row.archived }}</td><td>{{ row.selections }}</td></tr>
+                        } @empty { <tr><td colspan="8">Aucun agrégat sur cette page.</td></tr> }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              }
+              @case ('workflow') {
+                <section class="metrics" aria-label="Files d’approbation">
+                  @if ('adminQueue' in data) {
+                    <article><span>Versions de modèles soumises</span><strong>{{ data.adminQueue.submittedTemplates }}</strong></article>
+                    <article><span>Révocations de certificats de test en attente</span><strong>{{ data.adminQueue.pendingRevocations }}</strong></article>
+                    <article><span>Rétablissements de certificats de test en attente</span><strong>{{ data.adminQueue.pendingReinstatements }}</strong></article>
+                  } @else {
+                    <article><span>Versions de questions en attente</span><strong>{{ data.queue.pendingQuestions }}</strong></article>
+                  }
+                </section>
+                @if ('activity' in data) {
+                  <section class="panel">
+                    <h2>Activité par action</h2>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="Totaux d’activité">
+                      <table class="data-table activity-table">
+                        <thead><tr><th scope="col">Action</th><th scope="col">Événements</th></tr></thead>
+                        <tbody>
+                          @for (row of data.activity; track row.action) {
+                            <tr><th class="identifier" scope="row">{{ actionLabel(row.action) }}</th><td>{{ row.total }}</td></tr>
+                          } @empty { <tr><td colspan="2">Aucun événement pour cette période.</td></tr> }
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                } @else {
+                  <section class="panel">
+                    <h2>Activité de la banque de questions</h2>
+                    <dl class="activity-counts">
+                      @for (metric of questionMetrics; track metric[0]) {
+                        <div><dt>{{ metric[1] }}</dt><dd>{{ data.pedagogy[metric[0]] }}</dd></div>
+                      }
+                    </dl>
+                  </section>
+                  <section class="panel">
+                    <h2>Suivi des imports</h2>
+                    <dl class="activity-counts">
+                      @for (metric of importMetrics; track metric[0]) {
+                        <div><dt>{{ metric[1] }}</dt><dd>{{ data.pedagogy[metric[0]] }}</dd></div>
+                      }
+                    </dl>
+                  </section>
+                }
+              }
+            }
+
+            @if (data.view !== 'workflow') {
+              <nav class="pagination" aria-label="Pagination">
+                <button type="button" [disabled]="page() === 0 || pending() || detailPending()" (click)="changePage(-1)">Précédente</button>
+                <span>Page {{ page() + 1 }}</span>
+                <button type="button" [disabled]="data.rows.length < 100 || pending() || detailPending()" (click)="changePage(1)">Suivante</button>
+              </nav>
+            }
+          }
+        }
+</section>

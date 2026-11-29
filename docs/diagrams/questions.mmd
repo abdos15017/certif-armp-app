@@ -1,0 +1,9 @@
+flowchart LR
+  E["Expert : brouillon bilingue 4 options"] --> P["Soumission"]
+  P --> M{"Manager approuve ?"}
+  M -->|Oui| V["Version APPROVED immuable"]
+  M -->|Non| D["Retour DRAFT"]
+  V --> S["Éligible tirage futur"]
+  V --> MOD["Expert modifie"]
+  MOD --> VN["Nouvelle version DRAFT"]
+  VN --> P

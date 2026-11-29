@@ -1,0 +1,42 @@
+<section aria-labelledby="audit-title" [attr.aria-busy]="pending()">
+  <h2 id="audit-title">Journal d’audit</h2>
+  <p>Les événements les plus récents apparaissent en premier.</p>
+  <form [formGroup]="filters" (ngSubmit)="apply()">
+    <label for="audit-action">Action</label>
+    <select id="audit-action" formControlName="action"><option value="">Toutes les actions</option>@for (option of actionOptions; track option[0]) {<option [value]="option[0]">{{ option[1] }}</option>}</select>
+    <button type="submit" class="armp-button" [disabled]="pending()">Appliquer</button>
+  </form>
+  @if (pending()) { <p role="status">Chargement du journal…</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (ready()) {
+    @if (!pending() && events().length) {
+      <a class="armp-button" [href]="exportUrl()">Exporter cette page en Excel</a>
+    }
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Événements d’audit">
+      <table class="data-table audit-table">
+        <thead>
+          <tr><th scope="col">N°</th><th scope="col">Date (UTC)</th><th scope="col">Action</th><th scope="col">Acteur</th>
+            <th scope="col">Cible</th><th scope="col">Détail</th></tr>
+        </thead>
+        <tbody>
+          @for (event of events(); track event.id) {
+            <tr>
+              <th scope="row">{{ event.id }}</th>
+              <td>{{ event.occurredAt | date:'dd/MM/yyyy HH:mm:ss.SSS':'UTC' }}</td>
+              <td>{{ actionLabel(event.action) }}</td>
+              <td>{{ event.actorName || 'Système' }}</td>
+              <td>{{ targetLabel(event.targetType) }}</td>
+              <td>{{ detailLabel(event.detailCode) }}</td>
+              
+            </tr>
+          } @empty { <tr><td colspan="6">Aucun événement pour ce filtre.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <nav aria-label="Pages du journal">
+      <button type="button" [disabled]="page() === 0 || pending()" (click)="previous()">Précédente</button>
+      <span>Page {{ page() + 1 }}</span>
+      <button type="button" [disabled]="!hasNext() || pending()" (click)="next()">Suivante</button>
+    </nav>
+  }
+</section>

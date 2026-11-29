@@ -1,0 +1,50 @@
+# EXEMPLE D'ARCHITECTURE — NE PAS CONSIDÉRER COMME COMPOSE FINAL.
+# Les Dockerfiles frontend/backend, secrets, TLS et contrôles de sécurité doivent être fournis/testés par Codex.
+name: armp-certification
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?required}
+      MYSQL_USER: ${MYSQL_USER:?required}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  api:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:?required}?useUnicode=true&characterEncoding=utf8
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:?required}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?required}
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:?required}
+      APP_CERTIFICATE_TEST_WATERMARK: ${APP_CERTIFICATE_TEST_WATERMARK:?required}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - document_data:/opt/armp/documents
+    networks: [internal]
+  web:
+    build: ../frontend
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      # OVHcloud: terminer HTTPS dans Nginx avec cert et port 443.
+      # Production ARMP: lier EXCLUSIVEMENT l'IP LAN, ne pas publier sur 0.0.0.0.
+      - "${NGINX_BIND_IP:?required}:${NGINX_PUBLIC_PORT:?required}:80"
+    networks: [internal]
+volumes:
+  mysql_data:
+  document_data:
+networks:
+  internal:
+    driver: bridge

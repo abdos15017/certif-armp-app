@@ -1,0 +1,30 @@
+.bank-page { max-width: none; }
+.bank-heading, .bank-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; }
+.bank-heading { padding-bottom: .85rem; border-bottom: 1px solid #edf0ef; }
+.bank-heading h1 { margin: 0; font-size: 1.35rem; }
+.search { margin-block: 1rem; }
+.search input { border-width: 0 0 1px; border-radius: 0; }
+table { min-width: 710px; }
+td small, th small { display: block; font-weight: 400; }
+.excerpt { display: block; max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bilingual { color: #16743a; font-weight: 700; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.bank-pagination { justify-content: end; }
+.bank-pagination label { display: flex; align-items: center; }
+.bank-pagination select { width: auto; }
+.icon { display: inline-grid; place-items: center; min-width: 2rem; min-height: 2rem; border: 0; border-radius: 5px; background: #eef5ef; color: #175c38; cursor: pointer; }
+.icon:disabled { opacity: .5; cursor: default; }
+.icon svg { width: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.bank-dialog { width: min(60rem, calc(100% - 2rem)); }
+.levels { display: flex; flex-wrap: wrap; margin-block: 1rem; }
+.levels label { justify-items: center; padding: .65rem; }
+.levels input { width: 1.2rem; min-height: 1.2rem; accent-color: #218c42; }
+.yellow, .yellow:hover:not(:disabled) { background: #e6b923; color: #252109; }
+.red, .red:hover:not(:disabled) { background: #b62a27; }
+textarea { box-sizing: border-box; width: 100%; min-height: 6rem; padding: .55rem; border: 1px solid #a9c1b4; border-radius: 5px; font: inherit; resize: vertical; }
+.parallel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.parallel div { border: 1px solid #d5e1d9; border-radius: 5px; padding: .65rem; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .parallel { grid-template-columns: 1fr; } }
+
+.batch-toolbar { margin-block: 1rem; }
+.questions-table input[type="checkbox"] { width: 1.15rem; min-height: 1.15rem; accent-color: #218c42; }

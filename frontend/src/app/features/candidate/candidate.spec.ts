@@ -1,0 +1,33 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { Candidate } from './candidate';
+describe('Candidate exam',()=>{
+ it('keeps the exam stable during presence checks and persists answers with revision',async()=>{
+  sessionStorage.clear();
+  TestBed.configureTestingModule({imports:[Candidate],providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([])]});
+  const f=TestBed.createComponent(Candidate),h=TestBed.inject(HttpTestingController),el=f.nativeElement as HTMLElement;
+  h.expectOne('/api/v1/candidate/sessions').flush([{id:'s',title:'FIXTURE',status:'RUNNING',attemptStatus:'IN_PROGRESS',attemptId:'a',language:'FR'}]);
+  await vi.waitFor(()=>h.expectOne('/api/v1/attempts/me/current').flush({id:'a',language:'FR',serverNow:'2026-01-01T00:00:00Z',expiresAt:'2026-01-01T00:20:00Z',questions:[{id:'q',position:1,prompt:'FR_FIXTURE',selectedCode:'B',serverRevision:2,options:[{code:'A',text:'OPTION_A'},{code:'B',text:'OPTION_B'}]}]}));
+  f.detectChanges();const radio=el.querySelector('input[type=radio]');
+  h.expectOne('/api/v1/auth/csrf').flush({headerName:'X-CSRF',token:'fixture'});
+  const pulse=h.expectOne('/api/v1/attempts/a/heartbeat');
+  expect(el.querySelector('fieldset')!.disabled).toBe(false);
+  expect(el.textContent).not.toContain('Chargement…');
+  pulse.flush({status:'IN_PROGRESS',serverNow:'2026-01-01T00:00:05Z',expiresAt:'2026-01-01T00:20:00Z'});
+  f.detectChanges();expect(el.querySelector('input[type=radio]')).toBe(radio);
+  expect(el.querySelectorAll('input[type=radio]')).toHaveLength(2);
+  expect(el.querySelectorAll<HTMLInputElement>('input')[1].checked).toBe(true);
+  el.querySelector<HTMLInputElement>('input')!.dispatchEvent(new Event('change'));
+  h.expectOne('/api/v1/auth/csrf').flush({headerName:'X-CSRF',token:'fixture'});
+  const save=h.expectOne('/api/v1/attempts/a/answers/q');expect(save.request.method).toBe('PUT');expect(save.request.body).toEqual({selectedCode:'A',clientRevision:2});save.flush({serverRevision:3});f.detectChanges();
+  expect(el.textContent).toContain('Réponse enregistrée');
+  window.dispatchEvent(new Event('offline'));f.detectChanges();
+  expect(el.querySelector('input[type=radio]')).toBeNull();expect(el.textContent).toContain('Examen interrompu');
+  expect(sessionStorage.getItem('armp-network-incident')).toBe('a');
+  h.expectOne('/api/v1/auth/csrf').flush({headerName:'X-CSRF',token:'fixture'});
+  h.expectOne('/api/v1/attempts/a/network-incident').flush({status:'CANCELLED'});
+  f.destroy();h.verify();sessionStorage.clear();
+ });
+});

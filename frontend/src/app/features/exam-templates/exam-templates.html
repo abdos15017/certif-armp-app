@@ -1,0 +1,126 @@
+    <section aria-labelledby="title" [attr.aria-busy]="checking() || pending()">
+      <h1 id="title">Modèles d’examen</h1>
+      @if (checking()) {
+        <p role="status">Vérification de la session…</p>
+      } @else if (role()) {
+        <div class="list-heading">
+          <h2>Dernière version de chaque modèle</h2>
+          <div class="buttons">
+            <button type="button" class="armp-button" [disabled]="pending()" (click)="load(page())">Actualiser</button>
+            @if (role() === 'MANAGER') {
+              <button type="button" class="armp-button" [disabled]="pending()" (click)="edit('create')">Créer un modèle</button>
+            }
+          </div>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Liste des modèles">
+          <table class="data-table models-table">
+            <thead><tr><th scope="col">Titre</th><th scope="col">Version</th><th scope="col">État</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              @for (row of rows(); track row.templateId) {
+                <tr><th scope="row">{{ row.title }}</th><td>{{ row.versionNo }}</td>
+                  <td>{{ statusLabels[row.status] }}</td>
+                  <td><div class="buttons"><button type="button" class="armp-button" [disabled]="pending()" (click)="open(row.id)"
+                    [attr.aria-label]="'Ouvrir ' + row.title">Ouvrir</button></div></td></tr>
+              } @empty { <tr><td colspan="4">{{ pending() ? 'Chargement…' : 'Aucun modèle sur cette page.' }}</td></tr> }
+            </tbody>
+          </table>
+        </div>
+        <div class="pages" aria-label="Pagination des modèles">
+          <button type="button" class="armp-button" [disabled]="pending() || page() === 0" (click)="load(page() - 1)">Précédente</button>
+          <span>Page {{ page() + 1 }}</span>
+          <button type="button" class="armp-button" [disabled]="pending() || rows().length < 100" (click)="load(page() + 1)">Suivante</button>
+        </div>
+        @if (!editor() && current(); as version) {
+          <dialog appManagementDialog aria-labelledby="model-detail-title"
+            (cancel)="$event.preventDefault(); !pending() && close()">
+            <h2 id="model-detail-title">Détails du modèle d’examen</h2>
+            <table class="detail-table" aria-label="Détails du modèle">
+              <tbody>
+                <tr><th scope="row">Titre</th><td>{{ version.title }}</td></tr>
+                <tr><th scope="row">Version</th><td>{{ version.versionNo }}</td></tr>
+                <tr><th scope="row">État</th><td>{{ statusLabels[version.status] }}</td></tr>
+                <tr><th scope="row">Niveau</th><td>{{ levelLabels[version.level] }}</td></tr>
+                <tr><th scope="row">Nombre de questions</th><td>{{ version.questionCount }}</td></tr>
+                <tr><th scope="row">Durée</th><td>{{ version.durationMinutes }} min</td></tr>
+                <tr><th scope="row">Seuil de réussite</th><td>{{ version.passThreshold }} %</td></tr>
+                <tr><th scope="row">Nombre de catégories</th><td>{{ version.categoryIds.length }}</td></tr>
+              </tbody>
+            </table>
+            <div class="buttons">
+              @if (role() === 'MANAGER') {
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="edit('revise')">Créer une révision</button>
+                @if (version.status === 'APPROVED') {
+                  <button type="button" class="armp-button" [disabled]="pending()" (click)="decision.set('activate')">Activer</button>
+                }
+                @if (version.status === 'DRAFT') {
+                  <button type="button" class="armp-button" [disabled]="pending()" (click)="decision.set('submit')">Soumettre</button>
+                }
+              } @else if (role() === 'ADMIN' && version.status === 'SUBMITTED') {
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="decision.set('approve')">Approuver</button>
+
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="decision.set('reject')">Rejeter</button>
+
+              }
+              <button type="button" class="armp-button" [disabled]="pending()" (click)="close()">Fermer</button>
+            </div>
+            @if (decision(); as action) {
+              <p>{{ actions[action] }} la version {{ version.versionNo }} du modèle {{ version.title }} ?</p>
+              <div class="buttons paired-actions">
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="confirm(version, action)">Confirmer</button>
+                <button type="button" class="armp-button" [disabled]="pending()" (click)="decision.set(null)">Annuler</button>
+              </div>
+            }
+            @if (message()) { <p role="status" class="message">{{ message() }}</p> }
+            @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+          </dialog>
+        }
+        @if (editor(); as mode) {
+          <dialog appManagementDialog aria-labelledby="model-editor-title"
+            (cancel)="$event.preventDefault(); !pending() && editor.set(null)">
+          <form [formGroup]="form" (ngSubmit)="save()">
+            <h2 id="model-editor-title">{{ mode === 'create' ? 'Créer un modèle' : 'Créer une révision' }}</h2>
+            <fieldset [disabled]="pending()">
+              <label>Titre <input formControlName="title" placeholder="Ex : modèle niveau débutant" maxlength="200" required /></label>
+              <label>Niveau
+                <select formControlName="level">
+                  <option value="BEGINNER">Débutant</option><option value="INTERMEDIATE">Intermédiaire</option><option value="ADVANCED">Avancé</option>
+                </select>
+              </label>
+              <label>Nombre de questions <input type="number" min="1" step="1" formControlName="questionCount" required /></label>
+              <label>Durée (minutes) <input type="number" min="1" step="1" formControlName="durationMinutes" required /></label>
+              <label>Seuil de réussite (%) <input type="number" min="0" max="100" step=".01" formControlName="passThreshold" required /></label>
+              <div class="actions">
+                <h3>Catégories</h3><p>Sans catégorie cochée, toutes les catégories actives sont utilisées.</p>
+                <div class="buttons paired-actions"><button type="button" class="armp-button" [disabled]="!categoriesReady()" (click)="selectCategories(true)">Cocher tout</button><button type="button" class="armp-button" [disabled]="!categoriesReady()" (click)="selectCategories(false)">Décocher tout</button></div>
+                @if (categoriesPending()) { <p role="status">Chargement des catégories…</p> }
+                @else if (!categoriesReady()) {
+                  <button type="button" class="armp-button" (click)="edit(mode)">Recharger les catégories</button>
+                } @else {
+                  @for (category of categories(); track category.id) {
+                    @if (!category.archived || chosen().includes(category.id)) {
+                      <label class="check"><input type="checkbox" #choice [checked]="chosen().includes(category.id)"
+                        (change)="toggle(category.id, choice.checked)" /> {{ category.nameFr }}{{ category.archived ? ' · archivée' : '' }}</label>
+                    }
+                  } @empty { <p>Aucune catégorie disponible.</p> }
+                }
+              </div>
+              @if (mode === 'revise' && current()?.status === 'ACTIVE') {
+                <label class="check error actions"><input type="checkbox" formControlName="confirmed" />
+                  Je confirme que cette révision inactive le modèle et annule ses sessions programmées ou en cours.</label>
+              }
+              <div class="actions paired-actions">
+                <button type="submit" class="armp-button" [disabled]="!categoriesReady()">Enregistrer le brouillon</button>
+                <button type="button" class="armp-button" (click)="editor.set(null)">Annuler</button>
+              </div>
+            </fieldset>
+            @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+          </form>
+          </dialog>
+        }
+      } @else if (!error()) {
+        <p>Connectez-vous avec un compte habilité pour accéder aux modèles.</p>
+      }
+      @if (message()) { <p role="status" class="message">{{ message() }}</p> }
+      @if (error() && !editor()) { <p role="alert" class="error">{{ error() }}</p> }
+    </section>
+

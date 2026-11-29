@@ -1,0 +1,97 @@
+:root {
+  --armp-green: #218c42;
+  --armp-green-dark: #116333;
+  --armp-yellow: #ffd52e;
+  --armp-gradient: linear-gradient(90deg, #219342, var(--armp-yellow));
+  --armp-ink: #24313c;
+  --armp-paper: #f3f8fa;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--armp-ink);
+}
+
+body { margin: 0; }
+
+.armp-entry {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 1.35rem 1rem 2rem;
+  background: var(--armp-gradient);
+  text-align: center;
+}
+
+.armp-entry > h1 {
+  margin: 0;
+  color: #102e1c;
+  font-size: clamp(1.65rem, 4.5vw, 2rem);
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+
+.armp-entry-card {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 500px);
+  margin: 5.95rem auto 0;
+  padding: 4.8rem clamp(1.25rem, 6vw, 2.7rem) 3.9rem;
+  border-radius: 5px;
+  background: var(--armp-paper);
+}
+
+.armp-entry-mark {
+  position: absolute;
+  inset: -3rem 0 auto;
+  display: grid;
+  place-items: center;
+  width: 6.75rem;
+  height: 6.25rem;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: var(--armp-paper);
+}
+
+.armp-entry-mark img { width: 4.7rem; height: 4.7rem; border-radius: 50%; }
+
+.armp-button {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: .62rem 1.12rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--armp-green-dark);
+  color: #fff;
+  font: 600 .875rem/1.35 system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.armp-button:hover:not(:disabled) { background: #0d522a; }
+.armp-button:disabled { opacity: .63; cursor: default; }
+.armp-button:focus-visible { outline: 3px solid #876300; outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .armp-entry-card { margin-top: 5rem; padding-bottom: 2.6rem; }
+}
+.paired-actions, :is(.actions, .buttons, .account-actions).paired-actions {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: .55rem;
+}
+.paired-actions > :is(button, a) { min-width: 0; text-align: center; overflow-wrap: anywhere; }
+
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table :is(th, td) { padding: .6rem .55rem; text-align: start; vertical-align: middle; overflow-wrap: anywhere; }
+.data-table :is(th, td)[colspan] { text-align: start; }
+:is(
+  .models-table :nth-child(2), .sessions-table :nth-child(4),
+  .report-sessions-table :nth-child(n+5), .results-table :nth-child(7),
+  .bank-stats-table :nth-child(n+3), .activity-table :nth-child(2),
+  .audit-table :first-child, .categories-table :nth-child(4)
+):is(th, td):not([colspan]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+:is(.categories-table, .questions-table) :is(th, td):nth-child(3):not([colspan]),
+.accounts-table :is(th, td):nth-child(7) { text-align: center; }

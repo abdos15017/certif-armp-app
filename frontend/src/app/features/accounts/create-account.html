@@ -1,0 +1,182 @@
+    <section class="account-page" aria-labelledby="title" [attr.aria-busy]="checking() || saving()">
+      <div class="account-heading">
+        <h1 id="title">{{ mode === 'create' ? 'Créer un utilisateur' : mode === 'edit' ? 'Modifier un utilisateur' : 'Liste des utilisateurs' }}</h1>
+        @if (mode === 'list' && roles().length) {
+          <a routerLink="/utilisateurs/ajouter" class="armp-button">Ajouter un utilisateur</a>
+        }
+      </div>
+      @if (checking()) {
+        <p role="status">Vérification de la session…</p>
+      } @else if (roles().length) {
+        @if (mode === 'create') {
+        <form [formGroup]="form" (ngSubmit)="save()">
+          <fieldset [disabled]="saving() || listing()">
+            <label><span>Rôle <b class="required">*</b></span>
+              <select formControlName="role">
+                @for (role of roles(); track role) {
+                  <option [value]="role">{{ roleLabels[role] }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>{{ form.controls.role.value === 'CANDIDATE' ? 'NNI (10 chiffres)' : 'Identifiant de connexion' }} <b class="required">*</b></span>
+              <input formControlName="username" autocomplete="off" maxlength="100"
+                [attr.inputmode]="form.controls.role.value === 'CANDIDATE' ? 'numeric' : null" required />
+            </label>
+            @if (form.controls.role.value === 'EXPERT') {
+              <label><span>NNI (10 chiffres) <b class="required">*</b></span>
+                <input formControlName="nni" inputmode="numeric" maxlength="10" required /></label>
+            }
+            <label><span>Prénom <b class="required">*</b></span><input formControlName="firstName" maxlength="100" required /></label>
+            <label><span>Nom <b class="required">*</b></span><input formControlName="lastName" maxlength="100" required /></label>
+            <ng-container *ngTemplateOutlet="demographics; context: { $implicit: form.controls, mandatory: form.controls.role.value !== 'MANAGER' }" />
+            <label>Téléphone (facultatif) <input type="tel" formControlName="phone" maxlength="8" /></label>
+            <ng-container *ngTemplateOutlet="passwordField; context: { control: form.controls.password, label: 'Mot de passe' }" />
+            <div class="buttons actions password-actions">
+              <button type="button" role="switch" class="switch-control" [attr.aria-checked]="passwordGenerated()"
+                (click)="togglePasswordGenerator()"><span class="switch-track" aria-hidden="true"></span>Générer un mot de passe</button>
+            </div>
+            <div class="actions paired-actions">
+              <button type="submit" class="armp-button">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+              <a routerLink="/utilisateurs" class="armp-button cancel">Annuler</a>
+            </div>
+          </fieldset>
+        </form>
+        } @else if (mode === 'list') {
+          <div class="account-filters">
+            <label>Filtrer <input type="search" #search (input)="query.set(search.value); page.set(0)"
+              placeholder="Nom, identifiant ou NNI" /></label>
+            <label>Rôle <select #role (change)="roleFilter.set(role.value); page.set(0)">
+              <option value="">Tous les rôles autorisés</option>
+              @for (item of roles(); track item) { <option [value]="item">{{ roleLabels[item] }}</option> }
+            </select></label>
+          </div>
+          @if (listing()) { <p role="status">Chargement des utilisateurs…</p> }
+          @else {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Liste des utilisateurs">
+              <table class="data-table accounts-table">
+                <thead><tr><th scope="col">Nom d’utilisateur</th><th scope="col">Nom</th><th scope="col">NNI</th>
+                  <th scope="col">Rôle</th><th scope="col">Téléphone</th><th scope="col">État</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                  @for (account of visible(); track account.id) {
+                    <tr>
+                      <th scope="row">{{ account.username }}</th><td>{{ account.firstName }} {{ account.lastName }}</td>
+                      <td>{{ account.nni || '—' }}</td>
+                      <td>{{ roleLabels[account.role] }}</td><td>{{ account.phone || '—' }}</td>
+                      <td><ng-container *ngTemplateOutlet="statusSwitch; context: { $implicit: account }" /></td>
+                      <td><a [routerLink]="['/utilisateurs', account.id, 'modifier']" class="edit-link"
+                        [attr.aria-label]="'Modifier ' + account.username" title="Modifier">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4"/></svg>
+                      </a></td>
+                    </tr>
+                  } @empty { <tr><td colspan="7">Aucun utilisateur trouvé.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+            <div class="pages list-pagination">
+              <label>Par page <select #size (change)="pageSize.set(+size.value); page.set(0)">
+                <option value="5">5</option><option value="10" selected>10</option><option value="25">25</option>
+              </select></label>
+              <button type="button" class="armp-button" [disabled]="page() === 0" (click)="page.set(page() - 1)">Précédente</button>
+              <span>Page {{ page() + 1 }} · {{ filtered().length }} utilisateur(s)</span>
+              <button type="button" class="armp-button" [disabled]="(page() + 1) * pageSize() >= filtered().length"
+                (click)="page.set(page() + 1)">Suivante</button>
+            </div>
+          }
+        } @else if (listing()) {
+          <p role="status">Chargement du profil…</p>
+        }
+        @if (selected(); as account) {
+          <div class="edit-profile">
+            <form [formGroup]="edit" (ngSubmit)="update(account)">
+              <fieldset [disabled]="saving()">
+                <label>Identifiant <input [value]="account.username" readonly /></label>
+                <label>Rôle <input [value]="roleLabels[account.role]" readonly /></label>
+                <label>Prénom <input formControlName="firstName" maxlength="100" required /></label>
+                <label>Nom <input formControlName="lastName" maxlength="100" required /></label>
+                <ng-container *ngTemplateOutlet="demographics; context: { $implicit: edit.controls }" />
+                <label>Téléphone (facultatif) <input type="tel" formControlName="phone" maxlength="8" /></label>
+                <div><strong>État du compte</strong><br />
+                  <ng-container *ngTemplateOutlet="statusSwitch; context: { $implicit: account }" />
+                </div>
+                <div class="actions paired-actions">
+                  <button type="submit" class="armp-button">Enregistrer</button>
+                  <a routerLink="/utilisateurs" class="armp-button cancel">Annuler</a>
+                </div>
+              </fieldset>
+            </form>
+            <div class="pages">
+              @if (account.status === 'LOCKED') {
+                <button type="button" class="armp-button" [disabled]="saving()" (click)="begin('unlock')">Déverrouiller</button>
+              }
+              @if (account.role === 'CANDIDATE') {
+                <button type="button" class="armp-button" [disabled]="saving()" (click)="begin('reset-password')">Réinitialiser le mot de passe</button>
+              }
+            </div>
+            @if (operation(); as action) {
+              <form [formGroup]="edit" (ngSubmit)="confirm(account, action)">
+                <fieldset [disabled]="saving()">
+                  <legend>{{ actionLabels[action] }} · {{ account.username }}</legend>
+                  @if (needsPassword(action)) {
+                      <ng-container *ngTemplateOutlet="passwordField; context: { control: edit.controls.password, label: 'Nouveau mot de passe' }" />
+                  }
+                  <div class="actions paired-actions">
+                    <button type="submit" class="armp-button">Confirmer</button>
+                    <button type="button" class="armp-button" (click)="beginCancel()">Annuler</button>
+                  </div>
+                </fieldset>
+              </form>
+            }
+          </div>
+        }
+      } @else if (!error()) {
+        <p>Connectez-vous en Admin ou Manager pour créer un compte.</p>
+      }
+      @if (message()) { <p role="status" class="message">{{ message() }}</p> }
+      @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+    </section>
+
+
+<ng-template #demographics let-controls let-mandatory="mandatory">
+  <label><span>Date de naissance @if (mandatory) { <b class="required">*</b> }</span>
+    <input type="date" [formControl]="controls.birthDate" min="1000-01-01" [max]="mandatory ? '2006-12-31' : today" [required]="!!mandatory" />
+  </label>
+  <label><span>Lieu de naissance @if (mandatory) { <b class="required">*</b> }</span>
+    <input [formControl]="controls.birthPlace" maxlength="200" [required]="!!mandatory" />
+  </label>
+  <label><span>Genre @if (mandatory) { <b class="required">*</b> }</span>
+    <select [formControl]="controls.gender" [required]="!!mandatory">
+      <option value="">Non renseigné</option>
+      <option value="FEMALE">Femme</option>
+      <option value="MALE">Homme</option>
+      <option value="OTHER">Autre</option>
+    </select>
+  </label>
+</ng-template>
+
+<ng-template #passwordField let-control="control" let-label="label">
+  <div class="password-field">
+    <label for="account-password"><span>{{ label }}&nbsp;<b class="required">*</b></span></label>
+    <input id="account-password" [type]="showPassword() ? 'text' : 'password'"
+      [formControl]="control" autocomplete="new-password" required />
+    <button type="button" class="eye" [attr.aria-label]="showPassword() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+      (click)="showPassword.set(!showPassword())">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>
+        @if (showPassword()) { <path d="m4 4 16 16"/> }
+      </svg>
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #statusSwitch let-account>
+  @if (account.status === 'LOCKED') {
+    <span>{{ statusLabel(account) }}</span>
+  } @else {
+    <button type="button" role="switch" class="switch-control" [attr.aria-checked]="account.status === 'ACTIVE'"
+      [attr.aria-label]="'Activation du compte ' + account.username" [disabled]="saving() || !canToggle(account)"
+      (click)="toggleStatus(account)">
+      <span class="switch-track" aria-hidden="true"></span>{{ statusLabel(account) }}
+    </button>
+  }
+</ng-template>

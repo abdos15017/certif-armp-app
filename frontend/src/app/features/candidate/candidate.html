@@ -1,0 +1,29 @@
+<div class="candidate-shell">
+<header><img src="/armp-logo.webp" alt="ARMP"/><strong>EXAMEN DE CERTIFICATION</strong><a routerLink="/mon-compte">♙ Mon compte</a></header>
+<main>
+@if(error()){<p role="alert" class="error">{{error()}}</p>@if(attemptId()&&!attempt()&&!result()){<button [disabled]="busy()" (click)="loadResult()">Actualiser le résultat</button>}}
+@if(interrupted()){
+ <section class="result"><h1>Examen interrompu</h1><p>Votre tentative est annulée à la suite d’une interruption réseau. Elle n’est pas consommée.</p><p>Contactez le Manager pour organiser un nouveau passage.</p><a class="button" routerLink="/mon-compte">Mon compte</a></section>
+} @else if(result();as r){
+ <section class="result"><h1>Merci d’avoir participé à cet examen</h1><p>Votre score est de {{r.score_percent}} %</p><p>{{r.status==='ADMITTED'?'Admis':'Ajourné'}}</p>
+ <a class="button" [href]="'/api/v1/attempts/'+attemptId()+(r.status==='ADMITTED'?'/certificate':'/justification')">{{r.status==='ADMITTED'?'Télécharger le certificat':'Télécharger le justificatif'}}</a><p class="hint">Téléchargement disponible pendant 15 minutes après la fin de l’examen.</p></section>
+} @else if(attempt();as a){
+ <h1>Bonne chance à vous !</h1><div class="exam-grid">
+ <aside><button (click)="mark()" [disabled]="busy()" aria-label="Marquer pour plus tard">⚑ Marquer pour plus tard</button><div class="palette">@for(q of a.questions;track q.id;let i=$index){<button [class.current]="index()===i" [class.answered]="q.selectedCode!==null" [class.marked]="marks().has(q.id)" [attr.aria-label]="'Question '+(i+1)" [disabled]="busy()" (click)="index.set(i)">{{i+1}}</button>}</div><p>{{answered()}} / {{a.questions.length}} réponses enregistrées</p></aside>
+ <section [attr.dir]="a.language==='AR'?'rtl':'ltr'" [attr.lang]="a.language==='AR'?'ar':'fr'">@if(question();as q){<h2>{{q.prompt}}</h2><fieldset [disabled]="busy()||seconds()===0">@for(o of q.options;track o.code){<label><input type="radio" name="answer" [checked]="q.selectedCode===o.code" (change)="save(o.code)"/>{{o.text}}</label>}</fieldset>}
+ <div class="actions"><button class="yellow" [disabled]="busy()||index()===0" (click)="index.set(index()-1)">‹ Question précédente</button><button [disabled]="busy()||index()>=a.questions.length-1" (click)="index.set(index()+1)">Question suivante ›</button></div></section>
+ <aside class="timer-panel"><div class="timer" aria-label="Temps restant">◷ {{clock()}}</div><button class="red" [disabled]="busy()" (click)="confirm.set(true)">Arrêter</button><button [disabled]="busy()" (click)="loadAttempt()">Actualiser</button></aside></div>
+} @else if(chosen();as s){
+ <h1>Veuillez suivre le tutoriel avant de débuter votre examen !</h1><p>{{s.title}}</p>
+ <div class="tutorial"><section>@if(step()===1){<h2>Navigation entre les questions</h2><div class="palette demo"><span class="answered">1</span><span class="marked">2</span><span class="current">3</span><span>4</span><span>5</span></div><ul class="legend"><li>⚑ Marquer pour plus tard</li><li>⚪ Pas encore répondu</li><li>🟡 Répondre plus tard</li><li>⚫ Déjà répondu</li><li>🟢 Question en cours</li></ul><p>Vous pouvez revenir aux questions et choisir directement leur numéro.</p>}@else{<div class="timer">◷ {{s.durationMinutes}} minutes</div><h2>Chronomètre</h2><p>{{s.openEnded ? "Votre chronomètre démarre lorsque vous cliquez sur Démarrer. Vous disposez de la durée complète du modèle." : "Le Manager lance le temps commun. Une arrivée tardive ne donne que le temps restant."}} Chaque réponse est sauvegardée. Le temps continue après une déconnexion.</p><p>« Arrêter » demande confirmation et termine votre examen. À l’expiration du temps, le serveur termine automatiquement l’examen.</p>}
+ <div class="actions"><button [class.yellow]="step()===1" (click)="step.set(1)">1</button><button [class.yellow]="step()===2" (click)="step.set(2)">2</button></div></section>
+ <aside><label>Langue <select [(ngModel)]="language" [disabled]="waiting()||!!s.language"><option value="FR">Français</option><option value="AR">العربية</option></select></label>
+ <button [disabled]="busy()||step()!==2||!['SCHEDULED','RUNNING'].includes(s.status)" (click)="start()">{{s.status==='SCHEDULED'?'Je suis prêt':'Démarrer'}}</button><button [disabled]="busy()" (click)="refresh()">Actualiser</button><p>{{s.status==='RUNNING'&&!s.openEnded&&!s.attemptId&&s.admission!=='ADMITTED'?'Le Manager doit autoriser votre entrée tardive.':''}}</p></aside></div>
+} @else {
+ <h1>Mes sessions d’examen</h1>@for(s of sessions();track s.id){<article><h2>{{s.title}}</h2><p>{{s.scheduledAt|date:'dd/MM/yyyy HH:mm':'UTC'}} UTC · {{s.durationMinutes}} minutes · {{s.status}}</p>@if((s.status==='SCHEDULED'||s.status==='RUNNING')&&!s.attemptId){<button [disabled]="busy()" (click)="choose(s)">Accéder au tutoriel</button>}</article>}@empty{<p>Aucune session d’examen accessible pour le moment.</p>}
+ <button [disabled]="busy()" (click)="refresh()">Actualiser mes sessions</button>@if(attemptId()){<button [disabled]="busy()" (click)="loadResult()">Consulter mon dernier résultat</button>}
+}
+@if(info()&&!result()){<p role="status">{{info()}}</p>}
+@if(busy()){<p role="status">Chargement…</p>}
+</main></div>
+@if(confirm()){<dialog appManagementDialog (cancel)="$event.preventDefault(); !busy() && confirm.set(false)"><h2>Terminer l’examen ?</h2><p>{{answered()}} réponse(s) enregistrée(s). Cette action est définitive, même si des questions restent sans réponse.</p><div class="actions"><button class="red" [disabled]="busy()" (click)="finish()">Confirmer l’arrêt</button><button [disabled]="busy()" (click)="confirm.set(false)">Annuler</button></div></dialog>}

@@ -1,0 +1,50 @@
+name: armp-dev
+services:
+  mysql:
+    image: mysql:8.4.13
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--log-bin-trust-function-creators=ON"]
+    environment:
+      MYSQL_DATABASE: armp
+      MYSQL_USER: armp
+      MYSQL_PASSWORD: ${ARMP_DEV_DB_PASSWORD:?Set ARMP_DEV_DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [database]
+  api:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/armp
+      SPRING_DATASOURCE_USERNAME: armp
+      SPRING_DATASOURCE_PASSWORD: ${ARMP_DEV_DB_PASSWORD:?Set ARMP_DEV_DB_PASSWORD}
+      ARMP_CERTIFICATES_TEST_ENABLED: "true"
+      ARMP_CERTIFICATES_TEST_QR_ORIGIN: http://127.0.0.1:${ARMP_DEV_PORT:-18080}
+      ARMP_CERTIFICATE_FONT_DIR: /app/certificate-fonts
+    volumes:
+      - ./imports/certificate-fonts:/app/certificate-fonts:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [database, web]
+  nginx:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${ARMP_DEV_PORT:-18080}:80"
+    depends_on: [api]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [web]
+volumes:
+  mysql-data:
+networks:
+  database:
+    internal: true
+  web:

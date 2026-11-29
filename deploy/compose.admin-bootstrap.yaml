@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      ARMP_ADMIN_PASSWORD_FILE: /run/secrets/armp_admin_password
+    secrets:
+      - armp_admin_password
+secrets:
+  armp_admin_password:
+    file: ${ARMP_ADMIN_PASSWORD_SOURCE:?Set ARMP_ADMIN_PASSWORD_SOURCE to a protected file}
